@@ -390,7 +390,7 @@ const RESUME_MIN_DELTA = 0.05;
    ------------------------------------------------------------ */
 const EXTENSION_DEFAULTS = {
   railMode: "progress_ticks", // Combined mode + content: slider / progress / progress_ticks / ticks
-  railPosition: "offset", // Default offset (17px) — same as the original plugin's own box model
+  railPosition: "offset", // Default offset (17px), same as the original box model
   sizeScalePct: 100, // Single unified size scale (line, dot, slider, all ticks)
   railLengthPct: 46, // Span percentage for non-slider modes
   badgeContent: "percent", // page / percent / disabled
@@ -4054,8 +4054,6 @@ class ReadingRailSidebarPlugin extends Plugin {
       return;
     }
     const view = activeView || this.findReadingView();
-    // No markdown view in front (settings open, another pane focused): keep what
-    // is already applied instead of flipping the bar back on.
     if (!view || typeof view.getMode !== "function") return;
     const isReading = view.getMode() === "preview";
     document.body.classList.toggle("rrs-hide-status-bar", isReading);
@@ -4255,8 +4253,6 @@ class ReadingRailSidebarPlugin extends Plugin {
       this.lastHapticTickIndex = -1;
       clearTimer();
 
-      // The heading bubble works anywhere on the rail, slider or not: holding
-      // still long enough previews the section, moving becomes a drag.
       if (this.settings && this.settings.showLongPressHeading) {
         this.longPressTimer = window.setTimeout(() => {
           this.longPressTimer = null;

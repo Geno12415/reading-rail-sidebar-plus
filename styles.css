@@ -241,19 +241,15 @@
   pointer-events: none;
 }
 
-
 .rrs-ticks__head {
-  /* A heading is a dark line inside the bar itself, spanning the bar's width.
-     Its thickness carries the level, not its length. */
   position: absolute;
   right: 7px;
-  /* same column as the filler ticks: the bar itself is striped, the line is
-     not longer — only thicker for a higher level */
+  /* in the ticks' own column: the bar itself is striped, thickness is the level */
   width: 8px;
   height: 2px;
   border-radius: 0;
   background: var(--text-normal);
-  opacity: 0.9;
+  opacity: 0.85;
   transform: translateY(-50%);
   transform-origin: right center;
   transition:
@@ -261,7 +257,7 @@
     background-color 110ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* 线宽 = 标题层级：H1 最粗，越深越细 */
+/* 线宽 = 标题层级 */
 .rrs-ticks__head[data-level="1"] {
   height: 4px;
 }
@@ -1180,8 +1176,7 @@
 
 body.rrs-hide-status-bar .status-bar,
 body.rrs-hide-status-bar .workspace-status-bar,
-body.rrs-hide-status-bar .app-container > .status-bar,
-body.rrs-hide-status-bar .view-status-bar {
+body.rrs-hide-status-bar .app-container > .status-bar {
   display: none !important;
 }
 
