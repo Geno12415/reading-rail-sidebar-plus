@@ -1,0 +1,48 @@
+name: Release plugin
+
+on:
+  push:
+    tags: ["*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The tag must equal manifest.json's version: that is how Obsidian finds
+      # the release for a plugin version. A mismatch fails the build on purpose.
+      - name: Version must match tag
+        id: check
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          tag="${GITHUB_REF_NAME}"
+          if [ "$version" != "$tag" ]; then
+            echo "::error::tag '$tag' does not match manifest.json version '$version'"
+            exit 1
+          fi
+
+      # Assets = manifest.json + every .js at the repo root + styles.css when present.
+      - name: Collect assets
+        id: assets
+        run: |
+          files="manifest.json"
+          for f in *.js; do [ -f "$f" ] && files="$files $f"; done
+          [ -f styles.css ] && files="$files styles.css"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "uploading: $files"
+
+      # Idempotent: drop any existing release for this tag first, then create it
+      # with the collected assets so re-tagging never leaves a red build.
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "$GITHUB_REF_NAME" --yes --cleanup-tag=false || true
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            ${{ steps.assets.outputs.files }}
