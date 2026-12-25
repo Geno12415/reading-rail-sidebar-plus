@@ -1,0 +1,10 @@
+{
+  "id": "reading-rail-sidebar-plus",
+  "name": "Reading Rail Sidebar Plus",
+  "version": "0.3.16",
+  "minAppVersion": "1.4.0",
+  "description": "Track reading progress in a sidebar panel with a heading outline, a density rail, and per-file resume positions.",
+  "author": "Geno12415",
+  "authorUrl": "https://github.com/Geno12415",
+  "isDesktopOnly": false
+}
