@@ -191,6 +191,9 @@
   cursor: pointer;
   /* 拖动时不让浏览器把手指/指针手势抢去当滚动 */
   touch-action: none;
+  /* The rail's own box is wider than the painted bar; the strip beside the bar
+     must not swallow touches meant for the note. Only the bar is touchable. */
+  pointer-events: none;
 }
 
 .rrs-ticks.is-dragging {
@@ -201,12 +204,15 @@
 .rrs-ticks__base {
   position: absolute;
   inset: 0 7px 0 auto;
-  width: 29px;
+  /* Exactly the painted column: a tick is 8px wide, so the rail's touch area is
+     the same 8px strip. Nothing moves, only what answers a finger. */
+  width: 8px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-end;
-  pointer-events: none;
+  /* the painted bar is the touch area */
+  pointer-events: auto;
 }
 
 .rrs-ticks__tick {
@@ -239,19 +245,21 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  /* 层级分级已弃用 —— 刻度长度改由「该处的文本密度」决定（类似视频进度条
-     底下的峰值图）。这块代码保留着，想恢复层级分级删掉这行即可。 */
-  display: none;
 }
 
+
 .rrs-ticks__head {
+  /* A heading is a dark line inside the bar itself, spanning the bar's width.
+     Its thickness carries the level, not its length. */
   position: absolute;
   right: 7px;
-  width: 16px;
+  /* same column as the filler ticks: the bar itself is striped, the line is
+     not longer — only thicker for a higher level */
+  width: 8px;
   height: 2px;
-  border-radius: 999px;
-  background: var(--rrs-muted);
-  opacity: 0.85;
+  border-radius: 0;
+  background: var(--text-normal);
+  opacity: 0.9;
   transform: translateY(-50%);
   transform-origin: right center;
   transition:
@@ -259,21 +267,26 @@
     background-color 110ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* 层级越浅越长，且拉大级差 —— 原来 16/24/20 之间只差 4px，看不出来 */
+/* 线宽 = 标题层级：H1 最粗，越深越细 */
 .rrs-ticks__head[data-level="1"] {
-  width: 28px;
+  height: 4px;
 }
 
 .rrs-ticks__head[data-level="2"] {
-  width: 22px;
+  height: 3px;
 }
 
 .rrs-ticks__head[data-level="3"] {
-  width: 17px;
+  height: 2px;
 }
 
 .rrs-ticks__head[data-level="4"] {
-  width: 14px;
+  height: 1.5px;
+}
+
+.rrs-ticks__head[data-level="5"],
+.rrs-ticks__head[data-level="6"] {
+  height: 1px;
 }
 
 .rrs-ticks__head.rrs-is-current {
@@ -282,7 +295,6 @@
 }
 
 .rrs-ticks__head.is-active {
-  height: 2px;
   background: var(--rrs-accent);
   opacity: 0.9;
 }
@@ -1172,7 +1184,10 @@
 
 /* ---------- 9) Hide status bar in reading view only (three-dot menu preserved) ---------- */
 
-body.rrs-hide-status-bar .status-bar {
+body.rrs-hide-status-bar .status-bar,
+body.rrs-hide-status-bar .workspace-status-bar,
+body.rrs-hide-status-bar .app-container > .status-bar,
+body.rrs-hide-status-bar .view-status-bar {
   display: none !important;
 }
 
@@ -1184,13 +1199,6 @@ body.rrs-hide-status-bar .workspace-leaf-content[data-type="markdown"] .view-act
 }
 
 /* ---------- 10) Content inset removed — rail never reserves space for text ---------- */
-
-/* ---------- 11) Android swipe gesture arbitration ---------- */
-
-.workspace-leaf-content[data-type="markdown"].rrs-swipe-enabled .markdown-preview-view,
-.workspace-leaf-content[data-type="markdown"].rrs-swipe-enabled .cm-scroller {
-  touch-action: pan-y;
-}
 
 /* ---------- 12) Settings group headings ---------- */
 

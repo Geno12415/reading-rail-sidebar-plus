@@ -131,10 +131,10 @@ const OWN = {
     "settings.railMode.progress_ticks": "进度条 + 刻度（默认）",
     "settings.railMode.ticks": "仅刻度",
     "settings.railPosition.name": "轨道位置",
-    "settings.railPosition.desc": "从屏幕边缘到轨道首个像素的距离：贴齐 (0px，默认)、轻触 (8px)、偏移 (17px) 或底部。",
-    "settings.railPosition.flush": "贴齐 (0px，默认)",
+    "settings.railPosition.desc": "从屏幕边缘到轨道首个像素的距离：贴齐 (0px)、轻触 (8px)、偏移 (17px，默认) 或底部。",
+    "settings.railPosition.flush": "贴齐 (0px)",
     "settings.railPosition.touching": "轻触 (8px)",
-    "settings.railPosition.offset": "偏移 (17px)",
+    "settings.railPosition.offset": "偏移 (17px，默认)",
     "settings.railPosition.bottom": "底部 (bottom)",
     "settings.railLength.name": "长度 (%)",
     "settings.railLength.desc": "仅控制轨道占用百分比（进度条/刻度模式），不影响刻度大小。底部模式保留左右各 12px 边距；滑块模式铺满可用区域。",
@@ -150,8 +150,6 @@ const OWN = {
     "settings.pageFormat.of": "9 of 86",
     "settings.pageFormat.slash": "9 / 86",
     "settings.pageFormat.current": "9",
-    "settings.swipePageTurn.name": "横向滑动翻页",
-    "settings.swipePageTurn.desc": "在正文区域水平滑动 60px 以上按整页翻页（避开左侧 30px 返回区、轨道、代码/表格与选中文本，默认关闭）。",
     "settings.headingTicks.name": "显示标题刻度",
     "settings.headingTicks.desc": "从 metadataCache 读取标题并按层级绘制更长、更粗的刻度。",
     "settings.longPress.name": "长按拖动显示章节标题",
@@ -240,10 +238,10 @@ const OWN = {
     "settings.railMode.progress_ticks": "Progress + ticks (default)",
     "settings.railMode.ticks": "Ticks only",
     "settings.railPosition.name": "Rail position",
-    "settings.railPosition.desc": "Measured from screen edge to the rail's first painted pixel: flush (0px, default), touching (8px), offset (17px), or bottom.",
-    "settings.railPosition.flush": "Flush (0px, default)",
+    "settings.railPosition.desc": "Measured from screen edge to the rail's first painted pixel: flush (0px), touching (8px), offset (17px, default), or bottom.",
+    "settings.railPosition.flush": "Flush (0px)",
     "settings.railPosition.touching": "Touching (8px)",
-    "settings.railPosition.offset": "Offset (17px)",
+    "settings.railPosition.offset": "Offset (17px, default)",
     "settings.railPosition.bottom": "Bottom (above buttons)",
     "settings.railLength.name": "Length (%)",
     "settings.railLength.desc": "Controls rail span percentage without changing tick size. Bottom keeps 12px side margins; slider fills the full available height.",
@@ -259,8 +257,6 @@ const OWN = {
     "settings.pageFormat.of": "9 of 86",
     "settings.pageFormat.slash": "9 / 86",
     "settings.pageFormat.current": "9",
-    "settings.swipePageTurn.name": "Horizontal swipe page turning",
-    "settings.swipePageTurn.desc": "Swipe horizontally over the note (≥60px, |dx|≥1.5×|dy|) to turn one page. Skips left 30px edge, rail, horizontal scrollers, selections, inputs, and modals. Off by default.",
     "settings.headingTicks.name": "Show heading ticks",
     "settings.headingTicks.desc": "Render heading ticks from metadataCache sized and weighted by heading level.",
     "settings.longPress.name": "Long-press heading bubble",
@@ -394,13 +390,12 @@ const RESUME_MIN_DELTA = 0.05;
    ------------------------------------------------------------ */
 const EXTENSION_DEFAULTS = {
   railMode: "progress_ticks", // Combined mode + content: slider / progress / progress_ticks / ticks
-  railPosition: "flush", // Default flush (0px to first painted pixel)
+  railPosition: "offset", // Default offset (17px) — same as the original plugin's own box model
   sizeScalePct: 100, // Single unified size scale (line, dot, slider, all ticks)
   railLengthPct: 46, // Span percentage for non-slider modes
   badgeContent: "percent", // page / percent / disabled
   pageNumberFormat: "of", // of / slash / current
   maxLevel: "top3", // New installs show the three highest levels in the note; a saved choice is kept
-  enableSwipePageTurn: false, // Default OFF
   highlightCurrentHeading: false, // Accent the heading mark of the section being read
   showLongPressHeading: true, // Long-press section heading bubble toggle
   hapticStrengthMs: 40, // 0 = off, 1..60 = vibration pattern intensity
@@ -486,10 +481,6 @@ const HAPTIC_FELT_FLOOR_MS = 20;
 const HAPTIC_MAX_MS = 60;
 const HAPTIC_MIN_STEP_MS = 3;
 const LONG_PRESS_BUILT_IN_MS = 300;
-const SWIPE_LEFT_EDGE_GUARD_PX = 30;
-const SWIPE_HORIZONTAL_RATIO = 1.5;
-const SWIPE_MIN_DISTANCE_PX = 60;
-const SWIPE_CLASSIFY_SLOP_PX = 8;
 const PAGE_TURN_DURATION_MS = 200;
 
 const BASE_LINE_THICKNESS_PX = 2;
@@ -1717,18 +1708,6 @@ class ReadingRailSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(t("settings.swipePageTurn.name"))
-      .setDesc(t("settings.swipePageTurn.desc"))
-      .addToggle((toggle) =>
-        toggle
-          .setValue(plugin.settings.enableSwipePageTurn)
-          .onChange(async (value) => {
-            plugin.settings.enableSwipePageTurn = value;
-            await apply();
-          })
-      );
-
-    new Setting(containerEl)
       .setName(t("settings.hapticStrength.name"))
       .setDesc(t("settings.hapticStrength.desc"))
       .addSlider((sl) => {
@@ -2145,11 +2124,10 @@ class ReadingRailSidebarPlugin extends Plugin {
     );
 
     // Silent legacy migration: showPageNumber:false → badgeContent:"disabled"; "auto" → page/percent
-    merged.enableSwipePageTurn = Boolean(merged.enableSwipePageTurn);
     if (rawObj.showPageNumber === false && rawObj.badgeContent !== "page" && rawObj.badgeContent !== "percent") {
       merged.badgeContent = "disabled";
     } else if (rawObj.badgeContent === "auto") {
-      merged.badgeContent = merged.enableSwipePageTurn ? "page" : "percent";
+      merged.badgeContent = "percent";
     }
     merged.badgeContent = pickEnum(
       merged.badgeContent,
@@ -2783,11 +2761,6 @@ class ReadingRailSidebarPlugin extends Plugin {
       el.style.setProperty("--rrs-tick-minor-color", remainingColor);
     }
 
-    const leaf = (this.ticksView && this.ticksView.containerEl) || this.ticksReserveLeaf || null;
-    if (leaf && leaf.classList) {
-      leaf.classList.toggle("rrs-swipe-enabled", Boolean(s.enableSwipePageTurn));
-    }
-
     this.syncContentReserve(pos);
   }
 
@@ -2903,7 +2876,6 @@ class ReadingRailSidebarPlugin extends Plugin {
   refreshTicks() {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (!view || !view.containerEl) {
-      this.clearImmersiveMode();
       return this.teardownTicks();
     }
 
@@ -2922,7 +2894,6 @@ class ReadingRailSidebarPlugin extends Plugin {
     // .view-content 是纯正文容器，边界干净。找不到就干脆不挂。
     const host = view.containerEl.querySelector(".view-content");
     if (!host) {
-      this.clearImmersiveMode();
       return this.teardownTicks();
     }
 
@@ -2945,7 +2916,6 @@ class ReadingRailSidebarPlugin extends Plugin {
       }
     }
     if (!scroller) {
-      this.clearImmersiveMode();
       return this.teardownTicks();
     }
 
@@ -2989,7 +2959,6 @@ class ReadingRailSidebarPlugin extends Plugin {
     this.ticksEl = el;
     this.applyRailModifiersAndVars();
     this.attachTicksDrag();
-    this.attachSwipePageTurn();
 
     this.ticksOnScroll = () => {
       this.notifyRailActivity();
@@ -3867,244 +3836,6 @@ class ReadingRailSidebarPlugin extends Plugin {
     return true;
   }
 
-  isInsideHorizontallyScrollable(target, stopAt) {
-    let node = target;
-    while (node && node !== stopAt) {
-      const tag = String(node.tagName || "").toUpperCase();
-      if (
-        tag === "PRE" ||
-        tag === "CODE" ||
-        tag === "TABLE" ||
-        tag === "MJX-CONTAINER" ||
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT"
-      ) {
-        return true;
-      }
-      if (node.isContentEditable) return true;
-      if (node.classList && typeof node.classList.contains === "function") {
-        if (
-          node.classList.contains("cm-embed-block") ||
-          node.classList.contains("internal-embed") ||
-          node.classList.contains("table-wrapper") ||
-          node.classList.contains("math-block") ||
-          node.classList.contains("math")
-        ) {
-          return true;
-        }
-      }
-      if (
-        typeof node.scrollWidth === "number" &&
-        typeof node.clientWidth === "number" &&
-        node.scrollWidth > node.clientWidth + 1
-      ) {
-        if (typeof getComputedStyle === "function") {
-          try {
-            const ox = getComputedStyle(node).overflowX;
-            if (ox === "auto" || ox === "scroll" || ox === "overlay") return true;
-          } catch (e) {
-            return true;
-          }
-        } else {
-          return true;
-        }
-      }
-      node = node.parentNode || null;
-    }
-    return false;
-  }
-
-  hasActiveTextSelection() {
-    try {
-      if (typeof window === "undefined" || typeof window.getSelection !== "function") return false;
-      const sel = window.getSelection();
-      if (!sel) return false;
-      if (sel.isCollapsed === false) return true;
-      return String(sel).trim().length > 0;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  hasEditableFocus() {
-    try {
-      if (typeof document === "undefined" || !document.activeElement) return false;
-      const el = document.activeElement;
-      const tag = String(el.tagName || "").toUpperCase();
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-      return Boolean(el.isContentEditable);
-    } catch (e) {
-      return false;
-    }
-  }
-
-  hasOpenModal() {
-    try {
-      if (typeof document === "undefined" || typeof document.querySelector !== "function") return false;
-      return Boolean(document.querySelector(".modal-container, .modal, .suggestion-container, .menu"));
-    } catch (e) {
-      return false;
-    }
-  }
-
-  getSwipeBlockReason(touch, target) {
-    if (!this.settings || !this.settings.enableSwipePageTurn) return "disabled";
-    if (!touch || !Number.isFinite(touch.clientX) || !Number.isFinite(touch.clientY)) return "invalid_touch";
-    // Left 30px belongs strictly to Obsidian's back-swipe gesture
-    if (touch.clientX <= SWIPE_LEFT_EDGE_GUARD_PX) return "left_edge_guard";
-    // Never intercept touches that begin on the rail itself
-    if (target) {
-      if (
-        this.ticksEl &&
-        (target === this.ticksEl ||
-          (typeof this.ticksEl.contains === "function" && this.ticksEl.contains(target)))
-      ) {
-        return "rail_target";
-      }
-      if (typeof target.closest === "function" && target.closest(".rrs-ticks")) {
-        return "rail_target";
-      }
-      if (this.isInsideHorizontallyScrollable(target, this.ticksScroller)) {
-        return "horizontal_scroller";
-      }
-    }
-    if (this.hasActiveTextSelection()) return "text_selection";
-    if (this.hasEditableFocus()) return "editable_focus";
-    if (this.hasOpenModal()) return "open_modal";
-    return null;
-  }
-
-  isSwipeBlocked(touch, target) {
-    return this.getSwipeBlockReason(touch, target) !== null;
-  }
-
-  detachSwipePageTurn() {
-    if (this.ticksScroller && typeof this.ticksScroller.removeEventListener === "function") {
-      if (this.swipeOnTouchStart) this.ticksScroller.removeEventListener("touchstart", this.swipeOnTouchStart, true);
-      if (this.swipeOnTouchMove) this.ticksScroller.removeEventListener("touchmove", this.swipeOnTouchMove, true);
-      if (this.swipeOnTouchEnd) this.ticksScroller.removeEventListener("touchend", this.swipeOnTouchEnd, true);
-      if (this.swipeOnTouchCancel) this.ticksScroller.removeEventListener("touchcancel", this.swipeOnTouchCancel, true);
-    }
-    this.swipeOnTouchStart = null;
-    this.swipeOnTouchMove = null;
-    this.swipeOnTouchEnd = null;
-    this.swipeOnTouchCancel = null;
-  }
-
-  attachSwipePageTurn() {
-    this.detachSwipePageTurn();
-    const scroller = this.ticksScroller;
-    if (!scroller || typeof scroller.addEventListener !== "function") return;
-
-    let active = false;
-    let classified = null;
-    let startX = 0;
-    let startY = 0;
-    let startTarget = null;
-    let lastDx = 0;
-
-    const reset = () => {
-      active = false;
-      classified = null;
-      startX = 0;
-      startY = 0;
-      startTarget = null;
-      lastDx = 0;
-    };
-
-    const completeSwipe = () => {
-      let turned = false;
-      if (
-        active &&
-        classified === "horizontal" &&
-        this.settings &&
-        this.settings.enableSwipePageTurn &&
-        Math.abs(lastDx) >= SWIPE_MIN_DISTANCE_PX
-      ) {
-        if (!this.hasActiveTextSelection() && !this.hasEditableFocus() && !this.hasOpenModal()) {
-          const isRtl = this.isRtlDocument(startTarget);
-          // LTR: swipe left (dx < 0) = next (+1). RTL: swipe right (dx > 0) = next (+1).
-          const deltaPages = isRtl ? (lastDx > 0 ? 1 : -1) : lastDx < 0 ? 1 : -1;
-          turned = this.turnPage(deltaPages);
-        }
-      }
-      reset();
-      return turned;
-    };
-
-    const onTouchStart = (e) => {
-      reset();
-      if (!e || !e.touches || e.touches.length !== 1) return;
-      const touch = e.touches[0];
-      if (this.isSwipeBlocked(touch, e.target)) return;
-      active = true;
-      startX = touch.clientX;
-      startY = touch.clientY;
-      startTarget = e.target || null;
-    };
-
-    const onTouchMove = (e) => {
-      if (!active) return;
-      if (!this.settings || !this.settings.enableSwipePageTurn) {
-        reset();
-        return;
-      }
-      if (!e || !e.touches || e.touches.length !== 1) {
-        reset();
-        return;
-      }
-      const touch = e.touches[0];
-      const dx = touch.clientX - startX;
-      const dy = touch.clientY - startY;
-      const absDx = Math.abs(dx);
-      const absDy = Math.abs(dy);
-
-      if (classified === null) {
-        if (Math.max(absDx, absDy) < SWIPE_CLASSIFY_SLOP_PX) return;
-        if (absDx >= SWIPE_HORIZONTAL_RATIO * absDy) {
-          classified = "horizontal";
-        } else {
-          // Vertical or diagonal: release immediately without preventDefault/stopPropagation
-          reset();
-          return;
-        }
-      }
-
-      if (classified === "horizontal") {
-        lastDx = dx;
-        if (e.cancelable !== false && typeof e.preventDefault === "function") e.preventDefault();
-        if (typeof e.stopPropagation === "function") e.stopPropagation();
-      }
-    };
-
-    const onTouchEnd = () => {
-      completeSwipe();
-    };
-
-    const onTouchCancel = () => {
-      // Android Chrome often fires touchcancel after a qualifying horizontal pan;
-      // treat it as a completed swipe when distance threshold was already met.
-      completeSwipe();
-    };
-
-    this.swipeOnTouchStart = onTouchStart;
-    this.swipeOnTouchMove = onTouchMove;
-    this.swipeOnTouchEnd = onTouchEnd;
-    this.swipeOnTouchCancel = onTouchCancel;
-
-    scroller.addEventListener("touchstart", onTouchStart, { passive: true, capture: true });
-    scroller.addEventListener("touchmove", onTouchMove, { passive: false, capture: true });
-    scroller.addEventListener("touchend", onTouchEnd, { passive: true, capture: true });
-    scroller.addEventListener("touchcancel", onTouchCancel, { passive: true, capture: true });
-  }
-
-  /**
-   * 滚动时更新三样东西：
-   *   ① 当前位置的高亮杠 / 进度线 / 圆点 / 页码
-   *   ② 基础刻度的「读过」状态（缩短 + 变淡）—— 由 ticksReadFade 控制，默认关
-   *   ③ 当前所在标题那一杠的高亮
-   */
   updateTicks() {
     const scroller = this.ticksScroller;
     const now = this.ticksNowEl;
@@ -4302,7 +4033,10 @@ class ReadingRailSidebarPlugin extends Plugin {
       (this.app && this.app.workspace && this.app.workspace.getActiveViewOfType
         ? this.app.workspace.getActiveViewOfType(MarkdownView)
         : null);
-    const isReading = Boolean(view && view.getMode && view.getMode() === "preview");
+    // No markdown view in front (settings open, another pane focused): keep what
+    // is already applied instead of flipping the bar back on.
+    if (!view || typeof view.getMode !== "function") return;
+    const isReading = view.getMode() === "preview";
     document.body.classList.toggle("rrs-hide-status-bar", isReading);
   }
 
@@ -4500,6 +4234,18 @@ class ReadingRailSidebarPlugin extends Plugin {
       this.lastHapticTickIndex = -1;
       clearTimer();
 
+      // The heading bubble works anywhere on the rail, slider or not: holding
+      // still long enough previews the section, moving becomes a drag.
+      if (this.settings && this.settings.showLongPressHeading) {
+        this.longPressTimer = window.setTimeout(() => {
+          this.longPressTimer = null;
+          if (!this.ticksGestureActive || this.ticksDragging) return;
+          this.ticksPreviewing = true;
+          const head = this.findNearestHeadingAtRatio(this.ticksStartRatio);
+          if (head) this.showBubbleAtRatio(this.ticksStartRatio, head.text);
+        }, LONG_PRESS_BUILT_IN_MS);
+      }
+
       if (this.getEffectiveRailState().showSlider) {
         const rect = el.getBoundingClientRect();
         const isHoriz = this.isHorizontalRail();
@@ -4516,16 +4262,6 @@ class ReadingRailSidebarPlugin extends Plugin {
       }
 
       this.sliderGrabOffset = null;
-
-      if (this.settings && this.settings.showLongPressHeading) {
-        this.longPressTimer = window.setTimeout(() => {
-          this.longPressTimer = null;
-          if (!this.ticksGestureActive || this.ticksDragging) return;
-          this.ticksPreviewing = true;
-          const head = this.findNearestHeadingAtRatio(this.ticksStartRatio);
-          if (head) this.showBubbleAtRatio(this.ticksStartRatio, head.text);
-        }, LONG_PRESS_BUILT_IN_MS);
-      }
     };
 
     const moveGesture = (clientX, clientY) => {
@@ -4535,6 +4271,7 @@ class ReadingRailSidebarPlugin extends Plugin {
         if (!this.ticksDragging) {
           this.ticksDragging = true;
           el.classList.add("is-dragging");
+          clearTimer();
         }
         const grab =
           typeof this.sliderGrabOffset === "number" ? this.sliderGrabOffset : 0;
@@ -4707,7 +4444,6 @@ class ReadingRailSidebarPlugin extends Plugin {
     if (this.ticksScroller && this.ticksOnScroll) {
       this.ticksScroller.removeEventListener("scroll", this.ticksOnScroll);
     }
-    this.detachSwipePageTurn();
     if (this.pageTurnFrame !== null && this.pageTurnFrame !== undefined) {
       if (typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
         window.cancelAnimationFrame(this.pageTurnFrame);
@@ -4772,9 +4508,6 @@ class ReadingRailSidebarPlugin extends Plugin {
     }
     if (this.ticksEl && this.ticksEl.parentNode) {
       this.ticksEl.parentNode.removeChild(this.ticksEl);
-    }
-    if (this.ticksView && this.ticksView.containerEl && this.ticksView.containerEl.classList) {
-      this.ticksView.containerEl.classList.remove("rrs-swipe-enabled");
     }
     this.clearContentReserve();
     this.ticksHost = null;
