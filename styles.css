@@ -191,9 +191,6 @@
   cursor: pointer;
   /* 拖动时不让浏览器把手指/指针手势抢去当滚动 */
   touch-action: none;
-  /* The rail's own box is wider than the painted bar; the strip beside the bar
-     must not swallow touches meant for the note. Only the bar is touchable. */
-  pointer-events: none;
 }
 
 .rrs-ticks.is-dragging {
@@ -204,15 +201,12 @@
 .rrs-ticks__base {
   position: absolute;
   inset: 0 7px 0 auto;
-  /* Exactly the painted column: a tick is 8px wide, so the rail's touch area is
-     the same 8px strip. Nothing moves, only what answers a finger. */
-  width: 8px;
+  width: 29px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-end;
-  /* the painted bar is the touch area */
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .rrs-ticks__tick {

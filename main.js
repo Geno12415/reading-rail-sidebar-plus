@@ -4021,6 +4021,31 @@ class ReadingRailSidebarPlugin extends Plugin {
 
   /* ---------- Reading-view-only status bar hiding ---------- */
 
+  /** The markdown view to judge by: the active one, or any open markdown leaf. */
+  findReadingView() {
+    const ws = this.app && this.app.workspace;
+    if (!ws) return null;
+    let view = null;
+    try {
+      if (typeof ws.getActiveViewOfType === "function") view = ws.getActiveViewOfType(MarkdownView);
+    } catch (e) {
+      view = null;
+    }
+    if (view) return view;
+    try {
+      if (typeof ws.iterateAllLeaves === "function") {
+        ws.iterateAllLeaves((leaf) => {
+          if (view) return;
+          const v = leaf && leaf.view;
+          if (v && typeof v.getMode === "function" && v.containerEl) view = v;
+        });
+      }
+    } catch (e) {
+      /* keep null */
+    }
+    return view;
+  }
+
   syncImmersiveMode(activeView) {
     if (typeof document === "undefined" || !document.body || !document.body.classList) return;
     const shouldHide = Boolean(this.settings && this.settings.hideStatusBarReading);
@@ -4028,11 +4053,7 @@ class ReadingRailSidebarPlugin extends Plugin {
       this.clearImmersiveMode();
       return;
     }
-    const view =
-      activeView ||
-      (this.app && this.app.workspace && this.app.workspace.getActiveViewOfType
-        ? this.app.workspace.getActiveViewOfType(MarkdownView)
-        : null);
+    const view = activeView || this.findReadingView();
     // No markdown view in front (settings open, another pane focused): keep what
     // is already applied instead of flipping the bar back on.
     if (!view || typeof view.getMode !== "function") return;
