@@ -1,0 +1,1862 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reading Rail Sidebar Plus</title>
+    <meta
+      name="description"
+      content="Track reading progress in a sidebar panel with a heading outline, a density rail, and per-file resume positions."
+    />
+    <meta property="og:title" content="Reading Rail Sidebar Plus" />
+    <meta
+      property="og:description"
+      content="Track reading progress in a sidebar panel with a heading outline, a density rail, and per-file resume positions."
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      /* Obsidian theme token definitions for Dark (default), Light, and Paper */
+      :root,
+      body.theme-dark {
+        color-scheme: dark;
+        --background-primary: #1e1e1e;
+        --background-primary-alt: #242424;
+        --background-secondary: #181818;
+        --background-secondary-alt: #141414;
+        --background-modifier-border: #333333;
+        --background-modifier-hover: rgba(255, 255, 255, 0.065);
+        --background-modifier-active-hover: rgba(138, 92, 245, 0.14);
+        --text-normal: #dadada;
+        --text-muted: #a3a3a3;
+        --text-faint: #787878;
+        --text-accent: #a882ff;
+        --text-accent-hover: #c3a6ff;
+        --interactive-normal: #2c2c2c;
+        --interactive-hover: #383838;
+        --interactive-accent: #7f6df2;
+        --interactive-accent-hover: #9484f6;
+        --text-on-accent: #ffffff;
+        --font-text: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+        --font-monospace: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --font-ui-smaller: 12px;
+        --font-ui-small: 13px;
+        --code-background: #252525;
+        --code-border: #343434;
+        --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+
+      body.theme-light {
+        color-scheme: light;
+        --background-primary: #ffffff;
+        --background-primary-alt: #fafafa;
+        --background-secondary: #f4f4f6;
+        --background-secondary-alt: #ececf0;
+        --background-modifier-border: #e0e0e5;
+        --background-modifier-hover: rgba(0, 0, 0, 0.05);
+        --background-modifier-active-hover: rgba(112, 85, 224, 0.12);
+        --text-normal: #222222;
+        --text-muted: #5c5c63;
+        --text-faint: #8c8c96;
+        --text-accent: #6c4fe0;
+        --text-accent-hover: #5338c4;
+        --interactive-normal: #f0f0f3;
+        --interactive-hover: #e5e5ea;
+        --interactive-accent: #705dcf;
+        --interactive-accent-hover: #5d49bd;
+        --text-on-accent: #ffffff;
+        --code-background: #f5f5f8;
+        --code-border: #e3e3ea;
+        --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.14);
+      }
+
+      body.theme-paper {
+        color-scheme: light;
+        --background-primary: #f6f1e6;
+        --background-primary-alt: #efe8d8;
+        --background-secondary: #ede5d4;
+        --background-secondary-alt: #e4dac5;
+        --background-modifier-border: #d5c9b0;
+        --background-modifier-hover: rgba(74, 58, 34, 0.06);
+        --background-modifier-active-hover: rgba(154, 92, 46, 0.12);
+        --text-normal: #2e261c;
+        --text-muted: #675845;
+        --text-faint: #8e7e68;
+        --text-accent: #9a5c2e;
+        --text-accent-hover: #7c4721;
+        --interactive-normal: #e8deca;
+        --interactive-hover: #dfd2b9;
+        --interactive-accent: #9a5c2e;
+        --interactive-accent-hover: #834d24;
+        --text-on-accent: #fdfaf4;
+        --code-background: #ece4d3;
+        --code-border: #d5c9b0;
+        --shadow-popover: 0 12px 32px rgba(56, 42, 22, 0.18);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--background-primary);
+        color: var(--text-normal);
+        font-family: var(--font-text);
+        font-size: 15px;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .app-container {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+      }
+
+      .workspace {
+        flex: 1 1 auto;
+        display: flex;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      /* Left ribbon (compact Obsidian-style action strip) */
+      .workspace-ribbon {
+        flex: 0 0 42px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 10px 0;
+        background: var(--background-secondary);
+        border-right: 1px solid var(--background-modifier-border);
+      }
+
+      .clickable-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: background 100ms ease, color 100ms ease;
+      }
+
+      .clickable-icon:hover {
+        background: var(--background-modifier-hover);
+        color: var(--text-normal);
+      }
+
+      .clickable-icon.is-active {
+        background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+        color: var(--text-accent);
+      }
+
+      .clickable-icon svg {
+        width: 16px;
+        height: 16px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .ribbon-spacer {
+        flex: 1 1 auto;
+      }
+
+      /* Main Markdown leaf */
+      .workspace-split.mod-root {
+        flex: 1 1 auto;
+        display: flex;
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .workspace-leaf-content[data-type="markdown"] {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: var(--background-primary);
+      }
+
+      .view-header {
+        flex: 0 0 44px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 14px;
+        background: var(--background-primary);
+        border-bottom: 1px solid var(--background-modifier-border);
+        min-width: 0;
+      }
+
+      .view-header-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .view-header-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-normal);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .host-select {
+        appearance: none;
+        background: var(--background-secondary);
+        color: var(--text-normal);
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-family: inherit;
+        cursor: pointer;
+        max-width: 220px;
+      }
+
+      .host-select:hover {
+        background: var(--interactive-hover);
+      }
+
+      .view-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: 0 0 auto;
+      }
+
+      .host-btn {
+        appearance: none;
+        border: 1px solid var(--background-modifier-border);
+        background: var(--background-secondary);
+        color: var(--text-muted);
+        border-radius: 6px;
+        padding: 4px 9px;
+        font-size: 12px;
+        font-family: inherit;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+
+      .host-btn:hover {
+        background: var(--interactive-hover);
+        color: var(--text-normal);
+      }
+
+      .host-btn.is-active {
+        border-color: var(--interactive-accent);
+        color: var(--text-accent);
+        background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+      }
+
+      /* Reading viewport container — .rrs-ticks mounts here */
+      .view-content {
+        flex: 1 1 auto;
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--background-primary);
+      }
+
+      .markdown-reading-view {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scroll-behavior: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .markdown-reading-view::-webkit-scrollbar {
+        display: none;
+        width: 0;
+      }
+
+      .markdown-reading-view {
+        scrollbar-width: none;
+      }
+
+      .markdown-preview-view {
+        width: 100%;
+        min-height: 100%;
+        padding: 28px clamp(24px, 6vw, 72px) 120px;
+      }
+
+      .markdown-preview-sizer {
+        max-width: 720px;
+        margin: 0 auto;
+        line-height: 1.72;
+        color: var(--text-normal);
+      }
+
+      .markdown-preview-sizer h1 {
+        font-size: 2rem;
+        line-height: 1.25;
+        font-weight: 700;
+        margin: 0.4em 0 0.55em;
+        letter-spacing: -0.02em;
+      }
+
+      .markdown-preview-sizer h2 {
+        font-size: 1.45rem;
+        line-height: 1.3;
+        font-weight: 650;
+        margin: 1.65em 0 0.55em;
+        padding-bottom: 0.25em;
+        border-bottom: 1px solid var(--background-modifier-border);
+      }
+
+      .markdown-preview-sizer h3 {
+        font-size: 1.15rem;
+        line-height: 1.35;
+        font-weight: 600;
+        margin: 1.4em 0 0.45em;
+      }
+
+      .markdown-preview-sizer h4 {
+        font-size: 1rem;
+        line-height: 1.4;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin: 1.2em 0 0.35em;
+      }
+
+      .markdown-preview-sizer p {
+        margin: 0 0 1em;
+      }
+
+      .markdown-preview-sizer ul,
+      .markdown-preview-sizer ol {
+        margin: 0 0 1em;
+        padding-left: 1.4em;
+      }
+
+      .markdown-preview-sizer li {
+        margin: 0.28em 0;
+      }
+
+      .markdown-preview-sizer blockquote {
+        margin: 1.2em 0;
+        padding: 0.6em 1em;
+        border-left: 3px solid var(--interactive-accent);
+        background: var(--background-secondary);
+        color: var(--text-muted);
+        border-radius: 0 6px 6px 0;
+      }
+
+      .markdown-preview-sizer blockquote p:last-child {
+        margin-bottom: 0;
+      }
+
+      .markdown-preview-sizer code {
+        font-family: var(--font-monospace);
+        font-size: 0.88em;
+        background: var(--code-background);
+        border: 1px solid var(--code-border);
+        border-radius: 4px;
+        padding: 1px 5px;
+      }
+
+      .markdown-preview-sizer pre {
+        margin: 1.1em 0;
+        padding: 14px 16px;
+        background: var(--code-background);
+        border: 1px solid var(--code-border);
+        border-radius: 8px;
+        overflow-x: auto;
+        line-height: 1.5;
+      }
+
+      .markdown-preview-sizer pre code {
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+
+      .markdown-source-view {
+        display: none;
+        width: 100%;
+        height: 100%;
+      }
+
+      .workspace-leaf-content[data-mode="source"] .markdown-reading-view {
+        display: none;
+      }
+
+      .workspace-leaf-content[data-mode="source"] .markdown-source-view {
+        display: block;
+      }
+
+      .cm-scroller {
+        height: 100%;
+        overflow-y: auto;
+        padding: 28px clamp(24px, 6vw, 72px) 120px;
+        font-family: var(--font-monospace);
+        font-size: 13.5px;
+        line-height: 1.65;
+        color: var(--text-normal);
+        white-space: pre-wrap;
+      }
+
+      .cm-content {
+        max-width: 720px;
+        margin: 0 auto;
+      }
+
+      /* Right sidebar hosting the real ReadingRailView */
+      .workspace-split.mod-right-split {
+        flex: 0 0 264px;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--background-secondary);
+        border-left: 1px solid var(--background-modifier-border);
+      }
+
+      .workspace-split.mod-right-split.is-hidden {
+        display: none;
+      }
+
+      .sidebar-header {
+        flex: 0 0 44px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--background-modifier-border);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      .sidebar-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      /* Bottom Obsidian status bar */
+      .status-bar {
+        flex: 0 0 24px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 14px;
+        padding: 0 12px;
+        background: var(--background-secondary-alt);
+        border-top: 1px solid var(--background-modifier-border);
+        font-size: 11px;
+        color: var(--text-faint);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Settings modal */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.52);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 1000;
+      }
+
+      .modal-backdrop[hidden] {
+        display: none;
+      }
+
+      .modal {
+        width: min(760px, 100%);
+        max-height: min(86vh, 780px);
+        display: flex;
+        flex-direction: column;
+        background: var(--background-primary);
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 12px;
+        box-shadow: var(--shadow-popover);
+        overflow: hidden;
+      }
+
+      .modal-header {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 18px;
+        border-bottom: 1px solid var(--background-modifier-border);
+        background: var(--background-secondary);
+      }
+
+      .modal-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-normal);
+      }
+
+      .modal-content {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: 16px 22px 26px;
+        font-size: 13px;
+      }
+
+      .modal-content h3 {
+        margin: 0 0 12px;
+        font-size: 18px;
+        font-weight: 650;
+      }
+
+      /* Obsidian Setting rows */
+      .setting-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 0;
+        border-top: 1px solid var(--background-modifier-border);
+      }
+
+      .setting-item:first-of-type {
+        border-top: 0;
+      }
+
+      .setting-item-info {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .setting-item-name {
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--text-normal);
+        line-height: 1.35;
+      }
+
+      .setting-item-description {
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.45;
+        margin-top: 2px;
+      }
+
+      .setting-item-control {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .setting-item-control select {
+        appearance: auto;
+        background: var(--interactive-normal);
+        color: var(--text-normal);
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 6px;
+        padding: 5px 8px;
+        font-size: 12.5px;
+        font-family: inherit;
+        cursor: pointer;
+      }
+
+      .setting-item-control button {
+        background: var(--interactive-normal);
+        color: var(--text-normal);
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 6px;
+        padding: 5px 12px;
+        font-size: 12.5px;
+        font-family: inherit;
+        cursor: pointer;
+      }
+
+      .setting-item-control button:hover {
+        background: var(--interactive-hover);
+      }
+
+      .setting-item-control button.mod-cta {
+        background: var(--interactive-accent);
+        border-color: var(--interactive-accent);
+        color: var(--text-on-accent);
+      }
+
+      .setting-item-control button.mod-warning {
+        color: #f87171;
+        border-color: color-mix(in srgb, #f87171 45%, var(--background-modifier-border));
+      }
+
+      .setting-item-control input[type="color"] {
+        width: 34px;
+        height: 26px;
+        padding: 1px;
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 6px;
+        background: var(--interactive-normal);
+        cursor: pointer;
+      }
+
+      .setting-item-control input[type="range"] {
+        width: 140px;
+        accent-color: var(--interactive-accent);
+      }
+
+      .slider-value-label {
+        min-width: 34px;
+        text-align: right;
+        font-size: 11.5px;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Toggle switch */
+      .checkbox-container {
+        position: relative;
+        width: 38px;
+        height: 22px;
+        border-radius: 999px;
+        background: var(--background-modifier-border);
+        cursor: pointer;
+        transition: background 140ms ease;
+      }
+
+      .checkbox-container::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #ffffff;
+        transition: transform 140ms ease;
+      }
+
+      .checkbox-container.is-enabled {
+        background: var(--interactive-accent);
+      }
+
+      .checkbox-container.is-enabled::after {
+        transform: translateX(16px);
+      }
+
+      .checkbox-container input[type="checkbox"] {
+        position: absolute;
+        opacity: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        cursor: pointer;
+      }
+
+      /* Obsidian Notice toasts */
+      .notice-container {
+        position: fixed;
+        top: 56px;
+        right: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        z-index: 2000;
+        pointer-events: none;
+      }
+
+      .notice {
+        max-width: 280px;
+        padding: 9px 14px;
+        border-radius: 8px;
+        background: var(--background-secondary);
+        color: var(--text-normal);
+        border: 1px solid var(--background-modifier-border);
+        box-shadow: var(--shadow-popover);
+        font-size: 12.5px;
+        line-height: 1.4;
+      }
+
+      /* Error banner if plugin fails to boot */
+      .boot-error {
+        padding: 18px;
+        margin: 18px;
+        border-radius: 8px;
+        background: rgba(220, 38, 38, 0.12);
+        border: 1px solid rgba(220, 38, 38, 0.4);
+        color: var(--text-normal);
+        font-family: var(--font-monospace);
+        font-size: 12px;
+        white-space: pre-wrap;
+      }
+
+      @media (max-width: 780px) {
+        .workspace-split.mod-right-split {
+          position: fixed;
+          top: 44px;
+          right: 0;
+          bottom: 24px;
+          width: min(280px, 85vw);
+          z-index: 40;
+          box-shadow: var(--shadow-popover);
+        }
+
+        .workspace-ribbon {
+          flex-basis: 36px;
+        }
+
+        .host-select {
+          max-width: 140px;
+        }
+      }
+    </style>
+  </head>
+  <body class="theme-dark">
+    <div class="app-container">
+      <div class="workspace">
+        <nav class="workspace-ribbon" aria-label="Workspace actions">
+          <button
+            class="clickable-icon"
+            id="btn-ribbon-rail"
+            title="Toggle reading rail panel"
+            aria-label="Toggle reading rail panel"
+          >
+            <svg viewBox="0 0 24 24">
+              <line x1="6" y1="6" x2="18" y2="6"></line>
+              <line x1="9" y1="12" x2="18" y2="12"></line>
+              <line x1="6" y1="18" x2="18" y2="18"></line>
+              <line x1="4" y1="4" x2="4" y2="20"></line>
+            </svg>
+          </button>
+          <button
+            class="clickable-icon"
+            id="btn-resume"
+            title="Jump to last reading position"
+            aria-label="Jump to last reading position"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </button>
+          <div class="ribbon-spacer"></div>
+          <button
+            class="clickable-icon"
+            id="btn-settings"
+            title="Reading Rail settings"
+            aria-label="Reading Rail settings"
+          >
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"
+              ></path>
+            </svg>
+          </button>
+        </nav>
+
+        <main class="workspace-split mod-root">
+          <div class="workspace-leaf-content" data-type="markdown" data-mode="preview" id="md-leaf">
+            <header class="view-header">
+              <div class="view-header-left">
+                <select class="host-select" id="note-select" aria-label="Choose note"></select>
+              </div>
+              <div class="view-actions">
+                <button class="host-btn is-active" id="btn-mode-toggle" type="button">
+                  Reading view
+                </button>
+                <button class="host-btn" id="btn-theme-toggle" type="button">Dark</button>
+                <button class="host-btn" id="btn-open-settings" type="button">Settings</button>
+                <button class="host-btn is-active" id="btn-toggle-sidebar" type="button">
+                  Sidebar
+                </button>
+              </div>
+            </header>
+
+            <div class="view-content" id="view-content">
+              <div class="markdown-reading-view" id="reading-scroller">
+                <div class="markdown-preview-view" id="preview-view">
+                  <div class="markdown-preview-sizer" id="preview-sizer"></div>
+                </div>
+              </div>
+              <div class="markdown-source-view" id="source-view">
+                <div class="cm-scroller" id="cm-scroller">
+                  <div class="cm-content" id="cm-content"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <aside class="workspace-split mod-right-split" id="right-sidebar">
+          <div class="sidebar-header">
+            <span id="sidebar-title">Reading Rail</span>
+          </div>
+          <div class="sidebar-body" id="sidebar-body"></div>
+        </aside>
+      </div>
+
+      <footer class="status-bar" id="status-bar">
+        <span id="status-file">field-guide.md</span>
+        <span id="status-words">0 words</span>
+        <span id="status-lines">0 lines</span>
+      </footer>
+    </div>
+
+    <div class="modal-backdrop" id="settings-modal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-label="Reading Rail settings">
+        <div class="modal-header">
+          <span class="modal-title">Reading Rail Sidebar Plus — Settings</span>
+          <button class="host-btn" id="btn-close-settings" type="button">Close</button>
+        </div>
+        <div class="modal-content" id="settings-content"></div>
+      </div>
+    </div>
+
+    <div class="notice-container" id="notice-container" aria-live="polite"></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------- 1. Obsidian DOM prototype helpers ---------- */
+        function applyCreateOpts(el, opts) {
+          if (!opts) return el;
+          if (typeof opts === "string") {
+            el.className = opts;
+            return el;
+          }
+          if (opts.cls) {
+            if (Array.isArray(opts.cls)) el.classList.add(...opts.cls.filter(Boolean));
+            else el.className = opts.cls;
+          }
+          if (opts.text !== undefined && opts.text !== null) el.textContent = String(opts.text);
+          if (opts.type) el.type = opts.type;
+          if (opts.href) el.setAttribute("href", opts.href);
+          if (opts.value !== undefined) el.value = opts.value;
+          if (opts.placeholder) el.setAttribute("placeholder", opts.placeholder);
+          if (opts.title) el.setAttribute("title", opts.title);
+          if (opts.attr && typeof opts.attr === "object") {
+            for (const [k, v] of Object.entries(opts.attr)) {
+              if (v === null || v === undefined) el.removeAttribute(k);
+              else el.setAttribute(k, String(v));
+            }
+          }
+          return el;
+        }
+
+        function createElImpl(parent, tag, opts, cb) {
+          const el = document.createElement(tag);
+          applyCreateOpts(el, opts);
+          if (parent) parent.appendChild(el);
+          if (typeof cb === "function") cb(el);
+          return el;
+        }
+
+        if (!HTMLElement.prototype.createEl) {
+          HTMLElement.prototype.createEl = function (tag, opts, cb) {
+            return createElImpl(this, tag, opts, cb);
+          };
+        }
+        if (!HTMLElement.prototype.createDiv) {
+          HTMLElement.prototype.createDiv = function (opts, cb) {
+            return createElImpl(this, "div", opts, cb);
+          };
+        }
+        if (!HTMLElement.prototype.createSpan) {
+          HTMLElement.prototype.createSpan = function (opts, cb) {
+            return createElImpl(this, "span", opts, cb);
+          };
+        }
+        if (!HTMLElement.prototype.empty) {
+          HTMLElement.prototype.empty = function () {
+            while (this.firstChild) this.removeChild(this.firstChild);
+            return this;
+          };
+        }
+        if (!HTMLElement.prototype.addClass) {
+          HTMLElement.prototype.addClass = function () {
+            for (let i = 0; i < arguments.length; i++) {
+              const cls = arguments[i];
+              if (cls) this.classList.add(...String(cls).split(/\s+/).filter(Boolean));
+            }
+            return this;
+          };
+        }
+        if (!HTMLElement.prototype.removeClass) {
+          HTMLElement.prototype.removeClass = function () {
+            for (let i = 0; i < arguments.length; i++) {
+              const cls = arguments[i];
+              if (cls) this.classList.remove(...String(cls).split(/\s+/).filter(Boolean));
+            }
+            return this;
+          };
+        }
+        if (!HTMLElement.prototype.toggleClass) {
+          HTMLElement.prototype.toggleClass = function (cls, value) {
+            this.classList.toggle(cls, value);
+            return this;
+          };
+        }
+        if (!HTMLElement.prototype.setText) {
+          HTMLElement.prototype.setText = function (text) {
+            this.textContent = text === undefined || text === null ? "" : String(text);
+            return this;
+          };
+        }
+        if (!HTMLElement.prototype.setAttr) {
+          HTMLElement.prototype.setAttr = function (name, val) {
+            if (val === null || val === undefined) this.removeAttribute(name);
+            else this.setAttribute(name, String(val));
+            return this;
+          };
+        }
+
+        window.createEl = function (tag, opts, cb) {
+          return createElImpl(null, tag, opts, cb);
+        };
+        window.createDiv = function (opts, cb) {
+          return createElImpl(null, "div", opts, cb);
+        };
+        window.createSpan = function (opts, cb) {
+          return createElImpl(null, "span", opts, cb);
+        };
+
+        /* ---------- 2. Minimal Obsidian API shim ---------- */
+        class Events {
+          constructor() {
+            this._listeners = new Map();
+          }
+          on(name, cb) {
+            if (!this._listeners.has(name)) this._listeners.set(name, new Set());
+            this._listeners.get(name).add(cb);
+            return { name, cb };
+          }
+          offref(ref) {
+            if (!ref || !ref.name) return;
+            const set = this._listeners.get(ref.name);
+            if (set) set.delete(ref.cb);
+          }
+          trigger(name, ...args) {
+            const set = this._listeners.get(name);
+            if (!set) return;
+            for (const cb of Array.from(set)) {
+              try {
+                cb(...args);
+              } catch (err) {
+                console.error("[ObsidianShim] event error:", name, err);
+              }
+            }
+          }
+        }
+
+        class Notice {
+          constructor(message, timeout) {
+            const host = document.getElementById("notice-container");
+            const el = document.createElement("div");
+            el.className = "notice";
+            el.textContent = String(message || "");
+            host.appendChild(el);
+            this.noticeEl = el;
+            const ms = timeout === undefined ? 2800 : timeout;
+            if (ms > 0) {
+              window.setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+              }, ms);
+            }
+          }
+        }
+
+        class ItemView {
+          constructor(leaf) {
+            this.leaf = leaf;
+            this.app = leaf ? leaf.app : null;
+            this.containerEl = document.createElement("div");
+            this.contentEl = document.createElement("div");
+            this.containerEl.appendChild(this.contentEl);
+            this._events = [];
+            this._domEvents = [];
+            this._intervals = [];
+          }
+          registerEvent(ref) {
+            if (ref) this._events.push(ref);
+          }
+          registerDomEvent(el, type, callback, options) {
+            if (!el || !el.addEventListener) return;
+            el.addEventListener(type, callback, options);
+            this._domEvents.push({ el, type, callback, options });
+          }
+          registerInterval(id) {
+            this._intervals.push(id);
+            return id;
+          }
+          getViewType() {
+            return "";
+          }
+          getDisplayText() {
+            return "";
+          }
+          getIcon() {
+            return "file";
+          }
+          async onOpen() {}
+          async onClose() {
+            for (const d of this._domEvents) {
+              try {
+                d.el.removeEventListener(d.type, d.callback, d.options);
+              } catch (e) {}
+            }
+            this._domEvents = [];
+            for (const id of this._intervals) {
+              try {
+                window.clearInterval(id);
+              } catch (e) {}
+            }
+            this._intervals = [];
+          }
+        }
+
+        class MarkdownView extends ItemView {
+          constructor(leaf, opts) {
+            super(leaf);
+            this.containerEl = opts.containerEl;
+            this.file = opts.file || null;
+            this._mode = "preview";
+            this.previewMode = {
+              containerEl: opts.previewViewEl,
+              applyScroll: (line) => opts.scrollToLine(line),
+            };
+            this.currentMode = this.previewMode;
+          }
+          getViewType() {
+            return "markdown";
+          }
+          getMode() {
+            return this._mode;
+          }
+          setMode(mode) {
+            this._mode = mode === "source" ? "source" : "preview";
+            this.containerEl.setAttribute("data-mode", this._mode);
+            this.currentMode =
+              this._mode === "preview"
+                ? this.previewMode
+                : { applyScroll: () => false };
+          }
+        }
+
+        class PluginSettingTab {
+          constructor(app, plugin) {
+            this.app = app;
+            this.plugin = plugin;
+            this.containerEl = document.getElementById("settings-content");
+          }
+          display() {}
+          hide() {}
+        }
+
+        class Setting {
+          constructor(containerEl) {
+            this.settingEl = document.createElement("div");
+            this.settingEl.className = "setting-item";
+            this.el = this.settingEl;
+
+            this.infoEl = document.createElement("div");
+            this.infoEl.className = "setting-item-info";
+            this.nameEl = document.createElement("div");
+            this.nameEl.className = "setting-item-name";
+            this.descEl = document.createElement("div");
+            this.descEl.className = "setting-item-description";
+            this.infoEl.appendChild(this.nameEl);
+            this.infoEl.appendChild(this.descEl);
+
+            this.controlEl = document.createElement("div");
+            this.controlEl.className = "setting-item-control";
+
+            this.settingEl.appendChild(this.infoEl);
+            this.settingEl.appendChild(this.controlEl);
+            if (containerEl) containerEl.appendChild(this.settingEl);
+          }
+          setName(name) {
+            this.nameEl.textContent = String(name ?? "");
+            return this;
+          }
+          setDesc(desc) {
+            this.descEl.textContent = String(desc ?? "");
+            return this;
+          }
+          setClass(cls) {
+            if (cls) this.settingEl.classList.add(...String(cls).split(/\s+/).filter(Boolean));
+            return this;
+          }
+          setDisabled(disabled) {
+            this.settingEl.classList.toggle("is-disabled", Boolean(disabled));
+            return this;
+          }
+          addDropdown(cb) {
+            const select = document.createElement("select");
+            this.controlEl.appendChild(select);
+            const comp = {
+              selectEl: select,
+              addOption(val, label) {
+                const opt = document.createElement("option");
+                opt.value = String(val);
+                opt.textContent = String(label);
+                select.appendChild(opt);
+                return this;
+              },
+              addOptions(map) {
+                for (const [k, v] of Object.entries(map || {})) this.addOption(k, v);
+                return this;
+              },
+              setValue(val) {
+                select.value = String(val ?? "");
+                return this;
+              },
+              setDisabled(d) {
+                select.disabled = Boolean(d);
+                return this;
+              },
+              onChange(fn) {
+                select.addEventListener("change", () => fn(select.value));
+                return this;
+              },
+            };
+            if (typeof cb === "function") cb(comp);
+            return this;
+          }
+          addToggle(cb) {
+            const wrap = document.createElement("div");
+            wrap.className = "checkbox-container";
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            wrap.appendChild(input);
+            this.controlEl.appendChild(wrap);
+            const sync = () => wrap.classList.toggle("is-enabled", input.checked);
+            const comp = {
+              toggleEl: wrap,
+              inputEl: input,
+              setValue(val) {
+                input.checked = Boolean(val);
+                sync();
+                return this;
+              },
+              setDisabled(d) {
+                input.disabled = Boolean(d);
+                return this;
+              },
+              onChange(fn) {
+                input.addEventListener("change", () => {
+                  sync();
+                  fn(input.checked);
+                });
+                return this;
+              },
+            };
+            if (typeof cb === "function") cb(comp);
+            return this;
+          }
+          addSlider(cb) {
+            const input = document.createElement("input");
+            input.type = "range";
+            const valLabel = document.createElement("span");
+            valLabel.className = "slider-value-label";
+            this.controlEl.appendChild(input);
+            this.controlEl.appendChild(valLabel);
+            let showTooltip = false;
+            const updateLabel = () => {
+              valLabel.textContent = showTooltip ? input.value : "";
+            };
+            const comp = {
+              sliderEl: input,
+              setLimits(min, max, step) {
+                input.min = String(min);
+                input.max = String(max);
+                input.step = String(step);
+                return this;
+              },
+              setValue(val) {
+                input.value = String(val);
+                updateLabel();
+                return this;
+              },
+              setDynamicTooltip() {
+                showTooltip = true;
+                updateLabel();
+                return this;
+              },
+              setDisabled(d) {
+                input.disabled = Boolean(d);
+                return this;
+              },
+              onChange(fn) {
+                input.addEventListener("input", () => {
+                  updateLabel();
+                  fn(Number(input.value));
+                });
+                return this;
+              },
+            };
+            if (typeof cb === "function") cb(comp);
+            return this;
+          }
+          addButton(cb) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            this.controlEl.appendChild(btn);
+            const comp = {
+              buttonEl: btn,
+              setButtonText(text) {
+                btn.textContent = String(text ?? "");
+                return this;
+              },
+              setCta() {
+                btn.classList.add("mod-cta");
+                return this;
+              },
+              setWarning() {
+                btn.classList.add("mod-warning");
+                return this;
+              },
+              setDisabled(d) {
+                btn.disabled = Boolean(d);
+                return this;
+              },
+              onClick(fn) {
+                btn.addEventListener("click", fn);
+                return this;
+              },
+            };
+            if (typeof cb === "function") cb(comp);
+            return this;
+          }
+          addColorPicker(cb) {
+            const input = document.createElement("input");
+            input.type = "color";
+            this.controlEl.appendChild(input);
+            const comp = {
+              colorPickerEl: input,
+              setValue(hex) {
+                if (typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex)) {
+                  input.value = hex;
+                }
+                return this;
+              },
+              getValue() {
+                return input.value;
+              },
+              onChange(fn) {
+                input.addEventListener("input", () => fn(input.value));
+                return this;
+              },
+            };
+            if (typeof cb === "function") cb(comp);
+            return this;
+          }
+        }
+
+        const STORAGE_KEY = "rrs-preview-plugin-data-v1";
+
+        class Plugin {
+          constructor(app, manifest) {
+            this.app = app;
+            this.manifest = manifest;
+            this._events = [];
+            this._intervals = [];
+            this._commands = [];
+            this._settingTab = null;
+          }
+          async loadData() {
+            try {
+              const raw = window.localStorage.getItem(STORAGE_KEY);
+              return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+              return null;
+            }
+          }
+          async saveData(data) {
+            try {
+              window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            } catch (e) {
+              /* ignore quota errors */
+            }
+          }
+          registerView(type, creator) {
+            this.app.workspace._registerViewCreator(type, creator);
+          }
+          registerEvent(ref) {
+            if (ref) this._events.push(ref);
+          }
+          registerInterval(id) {
+            this._intervals.push(id);
+            return id;
+          }
+          addRibbonIcon(_icon, _title, _cb) {
+            return null;
+          }
+          addCommand(cmd) {
+            this._commands.push(cmd);
+            return cmd;
+          }
+          addSettingTab(tab) {
+            this._settingTab = tab;
+          }
+        }
+
+        /* ---------- 3. Sample Markdown documents ---------- */
+        const SAMPLE_NOTES = [
+          {
+            path: "field-guide.md",
+            name: "field-guide.md",
+            basename: "field-guide",
+            extension: "md",
+            content: `# Reading Rail Field Guide
+
+A practical walkthrough of how a calm reading rail behaves across long Markdown notes, deeply nested outlines, and variable-density sections. Scroll down or drag the rail on the edge to jump across the document.
+
+## 1. Purpose of the Reading Rail
+
+Long-form notes are easier to finish when you always know two things: how far you have come and which section holds the current paragraph. Traditional browser scrollbars show position, but they strip away document structure and visually compete with typography.
+
+> Good reading chrome stays quiet while you read, then becomes exact and tactile the moment you reach for it.
+
+The sidebar panel pairs a compact progress summary with a clickable heading tree. Along the edge of the reading viewport sits a fine tick ruler that mirrors both text density and heading hierarchy.
+
+### 1.1 Progress Without Distraction
+
+Percentage updates run on animation frames and never rewrite the document body. The indicator stays read-only: it observes the active Markdown scroller, computes the normalized ratio, and mirrors that ratio in both the sidebar bar and the viewport rail.
+
+### 1.2 Heading Outline Sync
+
+As your eyes move into a new section, the matching heading in the sidebar lights up with an accent edge. Clicking any entry scrolls smoothly straight to that line so jumping back to a definition or table takes a single tap.
+
+## 2. Rail Modes and Geometry
+
+You can tune the rail to match how you read on desktop monitors or narrower panes. Open **Settings** in the header to switch live between all four rendering modes.
+
+### 2.1 Progress + Ticks
+
+The default layout combines a slim vertical progress line, a crisp moving position dash, and structural heading slices embedded along the bar. Minor filler ticks sit evenly alongside so density reads at a glance.
+
+### 2.2 Slider Mode
+
+Slider mode stretches a clean full-height scrollbar track from header to bottom edge. Grab anywhere along the track or drag the thumb directly for fast scrubbing through multi-thousand-word drafts.
+
+### 2.3 Ticks Only and Progress Only
+
+Minimalists can hide the line to leave pure density ticks, or hide the filler ticks so only the progress line and heading marks remain.
+
+#### Alignment Presets
+
+- **Flush (0px)**: anchors directly against the pane border.
+- **Touching (8px)**: leaves a tight breathing gap next to the frame.
+- **Offset (17px)**: matches the classic floating margin placement.
+- **Bottom (horizontal)**: rotates the rail into a horizontal progress bar above the status bar.
+
+## 3. Heading Level Filtering
+
+Notes vary wildly in structure. A quick research memo might rely only on H2 headings, while a technical specification may nest down to H4.
+
+\`\`\`text
+H1  Document Title
+├── H2  Major Chapter
+│   ├── H3  Topic
+│   │   └── H4  Detail
+│   └── H3  Counterexample
+└── H2  Reference Notes
+\`\`\`
+
+Use the **Heading levels** dropdown in settings to show H1–H2, H1–H3, H1–H4, H1–H6, or automatically keep the **top 3 levels** present in the current note.
+
+### 3.1 Cleaning Raw Heading Text
+
+Headings in Markdown often contain inline formatting such as wikilinks, backticks, or emphasis markers. The outline normalizes display labels so the sidebar reads cleanly while keeping exact line matching under the hood.
+
+### 3.2 Highlighting the Active Section
+
+Enable **Highlight current section** in settings to paint the active heading mark on the rail in your theme's accent colour. Holding and dragging along the rail also reveals a floating section bubble showing where you will land.
+
+## 4. Per-File Resume Memory
+
+Switching between several long notes mid-week usually breaks reading momentum. Reading Rail Sidebar Plus automatically remembers your scroll ratio per file whenever you pause reading.
+
+When you reopen a note where you left off below the top, a **jump back** link appears inside the sidebar header. You can also click the bookmark icon in the left ribbon to return to your saved position immediately.
+
+### 4.1 Debounced Persistence
+
+Scroll updates are debounced before writing so rapid scrubbing never thrashes storage. A bounded cache keeps the most recently visited notes while evicting stale entries.
+
+### 4.2 Switching Documents to Test
+
+Pick \`reading-notes.md\` from the note dropdown at the top, scroll partway through it, and then switch back to \`field-guide.md\`. Notice the resume prompt appears automatically right below the current heading indicator.
+
+## 5. Theme Adaptation and Contrast
+
+Every surface, divider, and accent draws from Obsidian's CSS custom properties rather than hardcoded palettes. Try toggling **Dark**, **Light**, and **Paper** in the top bar to see the rail and sidebar adapt immediately.
+
+### 5.1 Custom Completed and Remaining Colours
+
+In Settings under **Appearance**, both completed and remaining segments can follow the theme accent, drop to a quiet neutral gray, or use any custom hex colour you choose.
+
+### 5.2 Fade Read Ticks
+
+Enabling **Fade read ticks** shrinks and softens filler ticks above your current scroll position, leaving a subtle visual trail of finished text. It defaults to off so the ruler stays sharp across bright and warm paper themes.
+
+## 6. Immersive Reading Mode
+
+For distraction-free sessions, turn on **Hide status bar in reading view**. The bottom status bar disappears while the header controls and reading rail remain fully accessible.
+
+### 6.1 Keyboard Accessibility
+
+Focus the rail and press \`ArrowUp\`, \`ArrowDown\`, \`PageUp\`, \`PageDown\`, \`Home\`, or \`End\` to scrub without touching the mouse. All interactive controls support keyboard focus rings and reduced-motion preferences.
+
+### 6.2 Diagnostics
+
+If a custom theme changes scroll containers or paddings, the **Copy diagnostics** button in settings exports the exact measured scroller element, scroll range, and heading count for quick troubleshooting.
+
+## 7. Closing Thoughts
+
+Small instruments shape how long we stay with difficult text. By keeping structure visible in the periphery and letting the scroll edge stay calm until needed, reading long notes feels closer to turning pages in a well-typeset book than wrestling a software scrollbar.`,
+          },
+          {
+            path: "reading-notes.md",
+            name: "reading-notes.md",
+            basename: "reading-notes",
+            extension: "md",
+            content: `# Architecture Notes: Quiet Interfaces
+
+Short working notes on calm navigation tools, peripheral feedback, and why predictability beats decoration in daily reading workflows.
+
+## Starting With Structure
+
+A document outline should never shout louder than the prose it indexes. Keeping indentation modest, line clamping gentle, and contrast balanced lets the sidebar sit open all day without visual fatigue.
+
+### Hierarchy Signals
+
+- Size and weight communicate rank faster than icons.
+- Subtle accent bars mark the active section without shifting layout.
+- Tabular numerals keep percentages steady while scrolling rapidly.
+
+## Tactile Scrubbing
+
+When dragging a thumb or ruler, direct 1:1 tracking feels immediately trustworthy. Deferring expensive layout work until animation frames keeps pointer gestures fluid even on long technical notes.
+
+### Memory Over Magic
+
+People remember roughly where an argument appeared on the page. Preserving exact normalized scroll ratios across document switches respects that spatial memory better than heuristic summaries ever could.
+
+## Next Experiments
+
+Try toggling the rail to the **Left** edge or **Bottom** horizontal mode while reading these notes, and watch how the active section bubble repositions automatically to stay clear of the viewport border.`,
+          },
+          {
+            path: "plain-note.md",
+            name: "plain-note.md",
+            basename: "plain-note",
+            extension: "md",
+            content: `This plain note intentionally has no Markdown headings at all.
+
+Reading Rail Sidebar Plus keeps the tick ruler and progress dot active so you can still track percentage and scrub smoothly from start to finish, while the sidebar outline explains cleanly that no headings were found.
+
+Notice how the progress percentage in the sidebar header updates continuously as you scroll through each paragraph. Even without chapters or sections, per-file position memory still records where you stopped reading.
+
+In daily note-taking, plenty of drafts, journal entries, and captured articles begin life as flat streams of paragraphs. Keeping the rail resilient in that state guarantees consistent muscle memory across every note in a vault.
+
+Scroll further down to test the moving position dot, badge readout, and bottom/left/right placement modes. You can switch back to the structured guide from the dropdown at any time.
+
+One last paragraph ensures enough scrollable height on standard viewports so the density ruler and resume link both remain easy to inspect live.`,
+          },
+        ];
+
+        /* ---------- 4. Markdown parser & heading metadata extractor ---------- */
+        function parseMarkdown(text) {
+          const lines = String(text || "").split(/\r?\n/);
+          const headings = [];
+          const htmlParts = [];
+          let inCode = false;
+          let codeBuf = [];
+          let inList = false;
+
+          const escapeHtml = (s) =>
+            String(s)
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;");
+
+          const inlineMd = (s) =>
+            escapeHtml(s)
+              .replace(/`([^`]+)`/g, "<code>$1</code>")
+              .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+              .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+          const closeList = () => {
+            if (inList) {
+              htmlParts.push("</ul>");
+              inList = false;
+            }
+          };
+
+          lines.forEach((line, idx) => {
+            if (/^```/.test(line.trim())) {
+              closeList();
+              if (!inCode) {
+                inCode = true;
+                codeBuf = [];
+              } else {
+                htmlParts.push("<pre><code>" + escapeHtml(codeBuf.join("\n")) + "</code></pre>");
+                inCode = false;
+              }
+              return;
+            }
+            if (inCode) {
+              codeBuf.push(line);
+              return;
+            }
+            const hm = line.match(/^(#{1,6})\s+(.+)$/);
+            if (hm) {
+              closeList();
+              const level = hm[1].length;
+              const rawHeading = hm[2].trim();
+              headings.push({
+                level,
+                heading: rawHeading,
+                position: {
+                  start: { line: idx, col: 0, offset: 0 },
+                  end: { line: idx, col: line.length, offset: line.length },
+                },
+              });
+              htmlParts.push(
+                `<h${level} data-heading="${escapeHtml(rawHeading)}" data-line="${idx}">${inlineMd(rawHeading)}</h${level}>`
+              );
+              return;
+            }
+            if (/^>\s+/.test(line)) {
+              closeList();
+              htmlParts.push(`<blockquote><p>${inlineMd(line.replace(/^>\s+/, ""))}</p></blockquote>`);
+              return;
+            }
+            if (/^-\s+/.test(line)) {
+              if (!inList) {
+                htmlParts.push("<ul>");
+                inList = true;
+              }
+              htmlParts.push(`<li>${inlineMd(line.replace(/^-\s+/, ""))}</li>`);
+              return;
+            }
+            if (!line.trim()) {
+              closeList();
+              return;
+            }
+            closeList();
+            htmlParts.push(`<p>${inlineMd(line)}</p>`);
+          });
+          closeList();
+          if (inCode) {
+            htmlParts.push("<pre><code>" + escapeHtml(codeBuf.join("\n")) + "</code></pre>");
+          }
+
+          return {
+            html: htmlParts.join("\n"),
+            headings,
+            lineCount: lines.length,
+            wordCount: text.trim() ? text.trim().split(/\s+/).length : 0,
+          };
+        }
+
+        const parsedCache = new Map();
+        for (const note of SAMPLE_NOTES) {
+          parsedCache.set(note.path, parseMarkdown(note.content));
+        }
+
+        /* ---------- 5. Wire Obsidian App + Workspace + Plugin Loader ---------- */
+        const mdLeafEl = document.getElementById("md-leaf");
+        const previewViewEl = document.getElementById("preview-view");
+        const previewSizerEl = document.getElementById("preview-sizer");
+        const readingScrollerEl = document.getElementById("reading-scroller");
+        const cmContentEl = document.getElementById("cm-content");
+        const rightSidebarEl = document.getElementById("right-sidebar");
+        const sidebarBodyEl = document.getElementById("sidebar-body");
+        const sidebarTitleEl = document.getElementById("sidebar-title");
+
+        let currentNote = SAMPLE_NOTES[0];
+
+        const workspaceEvents = new Events();
+        const metadataEvents = new Events();
+
+        const viewCreators = new Map();
+        const openPluginLeaves = new Map();
+
+        const app = {
+          workspace: Object.assign(workspaceEvents, {
+            _layoutReady: false,
+            _layoutCallbacks: [],
+            activeLeaf: null,
+            _registerViewCreator(type, creator) {
+              viewCreators.set(type, creator);
+            },
+            onLayoutReady(cb) {
+              if (this._layoutReady) cb();
+              else this._layoutCallbacks.push(cb);
+            },
+            _markLayoutReady() {
+              this._layoutReady = true;
+              const cbs = this._layoutCallbacks.splice(0);
+              for (const cb of cbs) cb();
+            },
+            getActiveViewOfType(cls) {
+              if (cls === MarkdownView) return mdView;
+              return null;
+            },
+            getActiveFile() {
+              return mdView.file;
+            },
+            getLeavesOfType(type) {
+              if (type === "markdown") return [mdLeaf];
+              const list = openPluginLeaves.get(type);
+              return list ? Array.from(list) : [];
+            },
+            getRightLeaf(_split) {
+              const leaf = {
+                app,
+                view: null,
+                _type: null,
+                async setViewState(state) {
+                  this._type = state.type;
+                  const creator = viewCreators.get(state.type);
+                  if (!creator) return;
+                  const view = creator(this);
+                  this.view = view;
+                  if (!openPluginLeaves.has(state.type)) openPluginLeaves.set(state.type, new Set());
+                  openPluginLeaves.get(state.type).add(this);
+                  sidebarBodyEl.empty();
+                  sidebarBodyEl.appendChild(view.containerEl);
+                  view.containerEl.style.height = "100%";
+                  view.contentEl.style.height = "100%";
+                  sidebarTitleEl.textContent = view.getDisplayText() || "Reading Rail";
+                  rightSidebarEl.classList.remove("is-hidden");
+                  updateSidebarBtn();
+                  if (typeof view.onOpen === "function") await view.onOpen();
+                },
+                detach() {
+                  if (this.view && typeof this.view.onClose === "function") this.view.onClose();
+                  const set = openPluginLeaves.get(this._type);
+                  if (set) set.delete(this);
+                  sidebarBodyEl.empty();
+                  rightSidebarEl.classList.add("is-hidden");
+                  updateSidebarBtn();
+                },
+              };
+              return leaf;
+            },
+            revealLeaf(leaf) {
+              if (leaf) {
+                rightSidebarEl.classList.remove("is-hidden");
+                updateSidebarBtn();
+              }
+            },
+            detachLeavesOfType(type) {
+              const set = openPluginLeaves.get(type);
+              if (!set) return;
+              for (const leaf of Array.from(set)) leaf.detach();
+            },
+          }),
+          metadataCache: Object.assign(metadataEvents, {
+            getFileCache(file) {
+              if (!file) return null;
+              const parsed = parsedCache.get(file.path);
+              return parsed ? { headings: parsed.headings } : null;
+            },
+          }),
+          vault: {
+            async cachedRead(file) {
+              const found = SAMPLE_NOTES.find((n) => n.path === (file && file.path));
+              return found ? found.content : "";
+            },
+          },
+        };
+
+        const mdLeaf = { app, view: null };
+        const mdView = new MarkdownView(mdLeaf, {
+          containerEl: mdLeafEl,
+          previewViewEl,
+          file: currentNote,
+          scrollToLine(line) {
+            const target = previewSizerEl.querySelector(`[data-line="${line}"]`);
+            if (!target) return false;
+            const targetTop = target.offsetTop - 16;
+            readingScrollerEl.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+            return true;
+          },
+        });
+        mdLeaf.view = mdView;
+        app.workspace.activeLeaf = mdLeaf;
+
+        function renderCurrentNote() {
+          const parsed = parsedCache.get(currentNote.path);
+          previewSizerEl.innerHTML = parsed.html;
+          cmContentEl.textContent = currentNote.content;
+          readingScrollerEl.scrollTop = 0;
+          mdView.file = currentNote;
+          document.getElementById("status-file").textContent = currentNote.name;
+          document.getElementById("status-words").textContent = parsed.wordCount + " words";
+          document.getElementById("status-lines").textContent = parsed.lineCount + " lines";
+        }
+
+        const noteSelect = document.getElementById("note-select");
+        for (const n of SAMPLE_NOTES) {
+          const opt = document.createElement("option");
+          opt.value = n.path;
+          opt.textContent = n.name;
+          noteSelect.appendChild(opt);
+        }
+        noteSelect.addEventListener("change", () => {
+          const next = SAMPLE_NOTES.find((n) => n.path === noteSelect.value);
+          if (!next) return;
+          currentNote = next;
+          renderCurrentNote();
+          app.workspace.trigger("file-open", currentNote);
+          app.metadataCache.trigger("changed", currentNote);
+        });
+
+        const modeBtn = document.getElementById("btn-mode-toggle");
+        modeBtn.addEventListener("click", () => {
+          const nextMode = mdView.getMode() === "preview" ? "source" : "preview";
+          mdView.setMode(nextMode);
+          modeBtn.textContent = nextMode === "preview" ? "Reading view" : "Live preview";
+          modeBtn.classList.toggle("is-active", nextMode === "preview");
+          app.workspace.trigger("layout-change");
+        });
+
+        const THEMES = [
+          { id: "theme-dark", label: "Dark" },
+          { id: "theme-light", label: "Light" },
+          { id: "theme-paper", label: "Paper" },
+        ];
+        let themeIdx = 0;
+        const themeBtn = document.getElementById("btn-theme-toggle");
+        themeBtn.addEventListener("click", () => {
+          document.body.classList.remove(THEMES[themeIdx].id);
+          themeIdx = (themeIdx + 1) % THEMES.length;
+          document.body.classList.add(THEMES[themeIdx].id);
+          themeBtn.textContent = THEMES[themeIdx].label;
+          app.workspace.trigger("css-change");
+        });
+
+        const sidebarBtn = document.getElementById("btn-toggle-sidebar");
+        function updateSidebarBtn() {
+          const open = !rightSidebarEl.classList.contains("is-hidden");
+          sidebarBtn.classList.toggle("is-active", open);
+          document.getElementById("btn-ribbon-rail").classList.toggle("is-active", open);
+        }
+
+        const settingsModal = document.getElementById("settings-modal");
+        let pluginInstance = null;
+
+        function openSettings() {
+          if (pluginInstance && pluginInstance._settingTab) {
+            pluginInstance._settingTab.display();
+          }
+          settingsModal.hidden = false;
+        }
+        function closeSettings() {
+          settingsModal.hidden = true;
+        }
+
+        document.getElementById("btn-open-settings").addEventListener("click", openSettings);
+        document.getElementById("btn-settings").addEventListener("click", openSettings);
+        document.getElementById("btn-close-settings").addEventListener("click", closeSettings);
+        settingsModal.addEventListener("click", (ev) => {
+          if (ev.target === settingsModal) closeSettings();
+        });
+        document.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape" && !settingsModal.hidden) closeSettings();
+        });
+
+        const toggleSidebar = () => {
+          if (pluginInstance) pluginInstance.toggleView();
+          else rightSidebarEl.classList.toggle("is-hidden");
+          updateSidebarBtn();
+        };
+        sidebarBtn.addEventListener("click", toggleSidebar);
+        document.getElementById("btn-ribbon-rail").addEventListener("click", toggleSidebar);
+
+        document.getElementById("btn-resume").addEventListener("click", () => {
+          if (pluginInstance) pluginInstance.resumeActiveFile();
+        });
+
+        window.addEventListener("resize", () => app.workspace.trigger("resize"));
+
+        /* ---------- 6. Load and boot the real /main.js Obsidian plugin ---------- */
+        const obsidianModule = {
+          Plugin,
+          PluginSettingTab,
+          Setting,
+          Notice,
+          ItemView,
+          MarkdownView,
+        };
+
+        async function boot() {
+          renderCurrentNote();
+
+          const [manifestRes, mainRes] = await Promise.all([
+            fetch("/manifest.json"),
+            fetch("/main.js"),
+          ]);
+          if (!manifestRes.ok || !mainRes.ok) {
+            throw new Error("Failed to load plugin files from server.");
+          }
+          const manifest = await manifestRes.json();
+          const source = await mainRes.text();
+
+          const mod = { exports: {} };
+          const shimRequire = (name) => {
+            if (name === "obsidian") return obsidianModule;
+            throw new Error("Unsupported require in preview host: " + name);
+          };
+
+          const factory = new Function("require", "module", "exports", source);
+          factory(shimRequire, mod, mod.exports);
+
+          const PluginClass = mod.exports;
+          pluginInstance = new PluginClass(app, manifest);
+          await pluginInstance.onload();
+          app.workspace._markLayoutReady();
+          await pluginInstance.activateView();
+          updateSidebarBtn();
+        }
+
+        boot().catch((err) => {
+          console.error(err);
+          const errBox = document.createElement("div");
+          errBox.className = "boot-error";
+          errBox.textContent = "Failed to boot Reading Rail Sidebar Plus:\n" + (err && err.stack ? err.stack : String(err));
+          previewSizerEl.empty();
+          previewSizerEl.appendChild(errBox);
+        });
+      })();
+    </script>
+  </body>
+</html>

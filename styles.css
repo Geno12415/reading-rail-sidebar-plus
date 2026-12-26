@@ -234,8 +234,9 @@
   opacity: 0.2;
 }
 
-/* ④ 标题刻度：按层级变长；当前那条高亮 */
+/* ④ 标题刻度：按层级变长的横线；当前那条高亮 */
 .rrs-ticks__heads {
+  display: none;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -244,45 +245,15 @@
 .rrs-ticks__head {
   position: absolute;
   right: 0;
-  /* a slice of the bar itself: exactly the bar's width, only the thickness
-     along the rail changes with the heading level */
-  width: var(--rrs-line-thickness, 2px);
+  width: 28px;
   height: 2px;
-  border-radius: 0;
-  /* a darker shade of the bar's unread remainder; the read part gets its own shade below */
-  background: color-mix(in srgb, var(--rrs-bar-remaining-color, var(--text-muted)) 30%, #000);
-  opacity: 1;
+  border-radius: 1px 0 0 1px;
+  background: var(--text-normal);
+  opacity: 0.9;
   z-index: 3;
   transform: translateY(-50%);
   transform-origin: right center;
   transition: none;
-}
-
-/* 线宽 = 标题层级 */
-.rrs-ticks__head[data-level="1"] {
-  height: 4px;
-}
-
-.rrs-ticks__head[data-level="2"] {
-  height: 3px;
-}
-
-.rrs-ticks__head[data-level="3"] {
-  height: 2px;
-}
-
-.rrs-ticks__head[data-level="4"] {
-  height: 1.5px;
-}
-
-.rrs-ticks__head[data-level="5"],
-.rrs-ticks__head[data-level="6"] {
-  height: 1px;
-}
-
-/* read part of the bar: the line is a darker shade of the same accent */
-.rrs-ticks__head.rrs-head--in-fill {
-  background: color-mix(in srgb, var(--rrs-progress-color, var(--interactive-accent)) 55%, #000);
 }
 
 .rrs-ticks__head.rrs-is-current {
@@ -292,7 +263,67 @@
 
 .rrs-ticks__head.is-active {
   background: var(--rrs-accent);
-  opacity: 0.9;
+  opacity: 0.95;
+}
+
+/* 进度条/滑块内部的标题标记线（由独立开关 showBarHeadingMarks 控制） */
+.rrs-ticks__bar-marks {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.rrs-ticks.rrs-has-bar-marks:not(.rrs-no-heads) .rrs-ticks__bar-marks {
+  display: block;
+}
+
+.rrs-ticks__bar-mark {
+  position: absolute;
+  right: 0;
+  left: auto;
+  width: var(--rrs-line-thickness, 2px);
+  height: 2px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--rrs-bar-remaining-color, var(--text-muted)) 30%, #000);
+  opacity: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.rrs-ticks__bar-mark[data-level="1"] {
+  height: 4px;
+}
+
+.rrs-ticks__bar-mark[data-level="2"] {
+  height: 3px;
+}
+
+.rrs-ticks__bar-mark[data-level="3"] {
+  height: 2px;
+}
+
+.rrs-ticks__bar-mark[data-level="4"] {
+  height: 1.5px;
+}
+
+.rrs-ticks__bar-mark[data-level="5"],
+.rrs-ticks__bar-mark[data-level="6"] {
+  height: 1px;
+}
+
+.rrs-ticks__bar-mark.rrs-head--in-fill {
+  background: color-mix(in srgb, var(--rrs-progress-color, var(--interactive-accent)) 55%, #000);
+}
+
+.rrs-ticks.rrs-mode-slider .rrs-ticks__bar-mark {
+  width: var(--rrs-slider-thickness, 4px);
+  background: color-mix(in srgb, var(--text-normal) 48%, transparent);
+}
+
+.rrs-ticks.rrs-mode-slider .rrs-ticks__bar-mark.rrs-head--in-fill {
+  background: color-mix(in srgb, var(--rrs-progress-color, var(--interactive-accent)) 55%, #000);
 }
 
 /* ⑤ 当前位置 */
@@ -641,30 +672,44 @@
 }
 
 /* Upstream moving position bar (.rrs-ticks__now): 28px long, 2px thick, accent, 0.58 opacity, flush against the dot */
+.rrs-ticks.rrs-ext .rrs-ticks__now {
+  display: none;
+}
+
+.rrs-ticks.rrs-ext.rrs-has-dash .rrs-ticks__now {
+  display: block;
+}
+
 .rrs-ticks.rrs-pos-flush .rrs-ticks__now,
 .rrs-ticks.rrs-pos-touching .rrs-ticks__now,
 .rrs-ticks.rrs-pos-offset .rrs-ticks__now {
   left: auto;
-  right: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2);
+  right: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
   width: 28px;
   height: 2px;
   opacity: 0.58;
   border-radius: 999px;
   transform: translateY(-50%);
-  z-index: 3;
+  z-index: 4;
 }
 
-/* offset position: the original's 7px mark inset inside the 36px band (ticks, heading marks). */
-.rrs-ticks.rrs-pos-offset .rrs-ticks__base {
-  right: 7px;
+/* When progress bar + dot are present (progress_ticks), align horizontal ticks flush beside the dot/bar */
+.rrs-ticks.rrs-has-line.rrs-pos-flush .rrs-ticks__base,
+.rrs-ticks.rrs-has-line.rrs-pos-touching .rrs-ticks__base,
+.rrs-ticks.rrs-has-line.rrs-pos-offset .rrs-ticks__base,
+.rrs-ticks.rrs-has-line.rrs-pos-flush .rrs-ticks__heads,
+.rrs-ticks.rrs-has-line.rrs-pos-touching .rrs-ticks__heads,
+.rrs-ticks.rrs-has-line.rrs-pos-offset .rrs-ticks__heads {
+  right: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
+  left: auto;
 }
 
-/* Ticks-only rail: there is no bar, so the heading slice follows the tick tips. */
+/* Ticks-only offset position: original 7px mark inset inside the 36px band */
+.rrs-ticks.rrs-mode-ticks.rrs-pos-offset .rrs-ticks__base,
 .rrs-ticks.rrs-mode-ticks.rrs-pos-offset .rrs-ticks__heads {
   right: 7px;
+  left: auto;
 }
-
-/* Tick tips and heading marks share the rail's first-ink baseline (position gap only, nothing stacked). */
 
 /* bottom: horizontal rail, baseline flush at bottom:0 (zero stacked inset) */
 .rrs-ticks.rrs-pos-bottom .rrs-ticks__base {
@@ -684,8 +729,16 @@
   right: var(--rrs-tick-pad-end, 0px);
 }
 
-.rrs-ticks.rrs-pos-bottom.rrs-has-line .rrs-ticks__base {
-  bottom: var(--rrs-line-thickness);
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-marks {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+
+.rrs-ticks.rrs-pos-bottom.rrs-has-line .rrs-ticks__base,
+.rrs-ticks.rrs-pos-bottom.rrs-has-line .rrs-ticks__heads {
+  bottom: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
 }
 
 .rrs-ticks.rrs-pos-bottom .rrs-ticks__tick {
@@ -704,36 +757,43 @@
   bottom: 0;
   right: auto;
   width: 2px;
-  height: var(--rrs-line-thickness, 2px);
+  height: 28px;
   transform: translateX(-50%);
   transform-origin: center bottom;
 }
 
-/* the heading slice is part of the bar, never stacked on top of it */
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark {
+  top: auto;
+  bottom: 0;
+  right: auto;
+  left: 0;
+  width: 2px;
+  height: var(--rrs-line-thickness, 2px);
+  transform: translateX(-50%);
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="1"] { width: 4px; }
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="2"] { width: 3px; }
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="3"] { width: 2px; }
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="4"] { width: 1.5px; }
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="5"],
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="6"] { width: 1px; }
+
+.rrs-ticks.rrs-pos-bottom.rrs-mode-slider .rrs-ticks__bar-mark {
+  height: var(--rrs-slider-thickness, 4px);
+}
 
 .rrs-ticks.rrs-pos-bottom .rrs-ticks__now {
   top: auto;
-  bottom: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2);
+  bottom: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
   right: auto;
   width: 2px;
   height: 28px;
   opacity: 0.58;
   border-radius: 999px;
   transform: translateX(-50%);
-  z-index: 3;
+  z-index: 4;
 }
-
-/* Heading marks per level: 28 / 24 / 19 / 16px long, 2px thick */
-/* Heading lines keep one 8px column in every vertical position; only the
-   thickness changes with the level (4 / 3 / 2 / 1.5 / 1px). */
-
-/* Horizontal rail: the mark is 8px long, the level is its thickness across. */
-.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__head[data-level="1"] { width: 4px; height: var(--rrs-line-thickness, 2px); }
-.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__head[data-level="2"] { width: 3px; height: var(--rrs-line-thickness, 2px); }
-.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__head[data-level="3"] { width: 2px; height: var(--rrs-line-thickness, 2px); }
-.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__head[data-level="4"] { width: 1.5px; height: var(--rrs-line-thickness, 2px); }
-.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__head[data-level="5"],
-.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__head[data-level="6"] { width: 1px; height: var(--rrs-line-thickness, 2px); }
 
 /* ---------- 3) Filler ticks (12x1 muted @ 0.55) vs Heading marks (28/24/19/16x2 text-normal @ 0.9) ---------- */
 
@@ -789,7 +849,7 @@
 .rrs-ticks.rrs-ext .rrs-ticks__head[data-tier="medium"],
 .rrs-ticks.rrs-ext .rrs-ticks__head[data-tier="minor"],
 .rrs-ticks.rrs-ext .rrs-ticks__head.is-active {
-  opacity: 1;
+  opacity: 0.9;
 }
 
 .rrs-ticks.rrs-ext .rrs-ticks__now {
@@ -1079,7 +1139,7 @@
   right: 0;
 }
 
-/* Hide ticks/line/dot/dash completely in slider mode */
+/* Hide ticks/line/dot/dash completely in slider mode (bar marks remain controlled by toggle) */
 .rrs-ticks.rrs-mode-slider .rrs-ticks__base,
 .rrs-ticks.rrs-mode-slider .rrs-ticks__heads,
 .rrs-ticks.rrs-mode-slider .rrs-ticks__line,
@@ -1088,23 +1148,18 @@
   display: none !important;
 }
 
-/* The short accent position bar (.rrs-ticks__now) is the original plugin's moving
-   dash: it stays in progress_ticks, attached to the dot, and is hidden in
-   progress-only where the dot alone marks the position. */
+/* progress only: hide horizontal ruler & heading ticks (bar marks remain controlled by toggle) */
+.rrs-ticks.rrs-mode-progress .rrs-ticks__base,
+.rrs-ticks.rrs-mode-progress .rrs-ticks__heads,
 .rrs-ticks.rrs-mode-progress .rrs-ticks__now {
-  display: none;
-}
-
-
-/* progress only: hide the tick track, keep the heading lines inside the bar */
-.rrs-ticks.rrs-mode-progress .rrs-ticks__base {
   display: none !important;
 }
 
-/* ticks only: hide line, dot, and dash */
+/* ticks only: hide line, dot, dash, and bar marks */
 .rrs-ticks.rrs-mode-ticks .rrs-ticks__line,
 .rrs-ticks.rrs-mode-ticks .rrs-ticks__dot,
-.rrs-ticks.rrs-mode-ticks .rrs-ticks__now {
+.rrs-ticks.rrs-mode-ticks .rrs-ticks__now,
+.rrs-ticks.rrs-mode-ticks .rrs-ticks__bar-marks {
   display: none !important;
 }
 
@@ -1229,10 +1284,25 @@ body.rrs-hide-status-bar .workspace-leaf-content[data-type="markdown"] .view-act
   left: 0;
 }
 
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-flush .rrs-ticks__base,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-touching .rrs-ticks__base,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-offset .rrs-ticks__base,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-flush .rrs-ticks__heads,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-touching .rrs-ticks__heads,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-offset .rrs-ticks__heads {
+  right: auto;
+  left: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
+}
+
 .rrs-ticks.rrs-side-left .rrs-ticks__head {
   right: auto;
   left: 0;
   transform-origin: left center;
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__bar-mark {
+  right: auto;
+  left: 0;
 }
 
 .rrs-ticks.rrs-side-left .rrs-ticks__line {
@@ -1242,7 +1312,7 @@ body.rrs-hide-status-bar .workspace-leaf-content[data-type="markdown"] .view-act
 
 .rrs-ticks.rrs-side-left .rrs-ticks__now {
   right: auto;
-  left: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2);
+  left: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
 }
 
 .rrs-ticks.rrs-side-left .rrs-ticks__dot {
@@ -1260,11 +1330,7 @@ body.rrs-hide-status-bar .workspace-leaf-content[data-type="markdown"] .view-act
   left: calc(100% + 14px);
 }
 
-.rrs-ticks.rrs-side-left.rrs-pos-offset .rrs-ticks__base {
-  right: auto;
-  left: 7px;
-}
-
+.rrs-ticks.rrs-side-left.rrs-mode-ticks.rrs-pos-offset .rrs-ticks__base,
 .rrs-ticks.rrs-side-left.rrs-mode-ticks.rrs-pos-offset .rrs-ticks__heads {
   right: auto;
   left: 7px;

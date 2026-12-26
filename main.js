@@ -163,6 +163,8 @@ const OWN = {
     "settings.headingTicks.desc": "从 metadataCache 读取标题并按层级绘制更长、更粗的刻度。",
     "settings.currentHeading.name": "突出显示当前章节刻度",
     "settings.currentHeading.desc": "将当前正在阅读的章节的标题刻度用强调色绘制。",
+    "settings.barHeadingMarks.name": "在进度条上显示标题标记",
+    "settings.barHeadingMarks.desc": "在进度条和滑块轨道内部按标题层级绘制更深的标记线（支持所有含进度条或滑块的模式）。",
     "settings.longPress.name": "长按拖动显示章节标题",
     "settings.longPress.desc": "长按并拖动轨道时在气泡中显示对应章节标题。",
     "settings.hapticStrength.name": "震动反馈与强度",
@@ -279,6 +281,8 @@ const OWN = {
     "settings.headingTicks.desc": "Render heading ticks from metadataCache sized and weighted by heading level.",
     "settings.currentHeading.name": "Highlight current section",
     "settings.currentHeading.desc": "Draw the heading mark of the section you are reading in the accent colour.",
+    "settings.barHeadingMarks.name": "Show heading marks on bar",
+    "settings.barHeadingMarks.desc": "Draw darker heading slices inside the progress bar and slider track, sized by heading level.",
     "settings.longPress.name": "Long-press heading bubble",
     "settings.longPress.desc": "Hold and drag along the rail to preview the section heading.",
     "settings.hapticStrength.name": "Haptic feedback & strength",
@@ -434,6 +438,7 @@ const EXTENSION_DEFAULTS = {
   pageNumberFormat: "of", // of / slash / current
   maxLevel: "top3", // New installs show the three highest levels in the note; a saved choice is kept
   highlightCurrentHeading: false, // Accent the heading mark of the section being read
+  showBarHeadingMarks: true, // Darker heading slices inside the progress bar & slider track
   showLongPressHeading: true, // Long-press section heading bubble toggle
   hapticStrengthMs: 40, // 0 = off, 1..60 = vibration pattern intensity
   railAutoHideSeconds: 0, // 0 = never hide, 1..15 seconds
@@ -527,10 +532,9 @@ const BASE_DOT_DIAMETER_PX = 10;
 // Final ruler geometry:
 //   Filler ticks:  constant 12px x 1px muted @ 0.55 (no density curve)
 //   Heading marks: 28 / 24 / 19 / 16px long, 2px thick, var(--text-normal) @ 0.9
-//   Position bar:  28px x 2px accent @ 0.58
-// Ruler metrics follow the original plugin: 8px ticks on a 16px pitch
-// (upstream paintTicks: count = round(height / 16), tick width 8px).
-const FILLER_TICK_LENGTH_PX = 8;
+//   Position bar:  28px x 2px accent @ 0.58 (shown in progress_ticks only)
+//   Bar slices:    width of bar/slider, thickness 4 / 3 / 2 / 1.5px (controlled by showBarHeadingMarks)
+const FILLER_TICK_LENGTH_PX = 12;
 const FILLER_TICK_THICKNESS_PX = 1;
 const FILLER_TARGET_PITCH_PX = 16;
 const POSITION_BAR_LENGTH_PX = 28;
@@ -540,10 +544,9 @@ const THEME_ACCENT_VAR = "var(--interactive-accent)";
 const THEME_ACCENT_HOVER_VAR = "var(--interactive-accent-hover)";
 const MUTED_GRAY_VAR = "var(--rrs-muted)";
 
-// A heading line is a slice of the bar itself: the bar's own width, and the
-// level is carried by how thick the slice is along the rail.
-const RULER_HEAD_THICKNESS = [4, 3, 2, 1.5];
-const RULER_HEAD_LENGTH = [0, 0, 0, 0];
+const RULER_HEAD_THICKNESS = [2, 2, 2, 2];
+const RULER_HEAD_LENGTH = [28, 24, 19, 16];
+const BAR_MARK_THICKNESS = [4, 3, 2, 1.5];
 
 const VALID_MODES = new Set(["slider", "progress", "progress_ticks", "ticks"]);
 const VALID_POSITIONS = new Set(["flush", "touching", "offset", "bottom"]);
@@ -1614,6 +1617,18 @@ class ReadingRailSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
+      .setName(t("settings.barHeadingMarks.name"))
+      .setDesc(t("settings.barHeadingMarks.desc"))
+      .addToggle((toggle) =>
+        toggle
+          .setValue(plugin.settings.showBarHeadingMarks)
+          .onChange(async (value) => {
+            plugin.settings.showBarHeadingMarks = value;
+            await apply();
+          })
+      );
+
+    new Setting(containerEl)
       .setName(t("settings.railSide.name"))
       .setDesc(t("settings.railSide.desc"))
       .addDropdown((drop) =>
@@ -2201,6 +2216,8 @@ class ReadingRailSidebarPlugin extends Plugin {
       EXTENSION_DEFAULTS.pageNumberFormat
     );
     merged.highlightCurrentHeading = Boolean(merged.highlightCurrentHeading);
+    merged.showBarHeadingMarks =
+      merged.showBarHeadingMarks === undefined ? true : Boolean(merged.showBarHeadingMarks);
     // Legacy: the removed "Show heading level ticks" switch. Marks are drawn by rail mode now.
     if (Object.prototype.hasOwnProperty.call(merged, "showHeadingTicks")) {
       delete merged.showHeadingTicks;
@@ -2500,15 +2517,16 @@ class ReadingRailSidebarPlugin extends Plugin {
 
   /**
    * Single source of truth for what renders in each merged railMode:
-   * - slider: full-height classic scrollbar only
-   * - progress: two-segment line + dot only (no ticks, no dash)
-   * - progress_ticks: two-segment line + dot + ticks (no dash)
-   * - ticks: ticks only (no line, no dot, no dash)
+   * - slider: full-height classic scrollbar track/thumb (+ optional dark heading marks)
+   * - progress: two-segment line + dot (+ optional dark heading marks, no dash, no ticks)
+   * - progress_ticks: two-segment line + dot + moving dash + horizontal heading/ruler ticks (+ optional dark heading marks)
+   * - ticks: horizontal heading/ruler ticks only (no line, no dot, no dash, no bar marks)
    */
   getEffectiveRailState() {
     const s = this.settings || {};
     const mode = this.getRailMode();
-    const allowTicks = true; // heading marks follow the rail mode, no separate switch
+    const allowTicks = true;
+    const allowBarMarks = s.showBarHeadingMarks !== false;
 
     if (mode === "slider") {
       return {
@@ -2518,6 +2536,7 @@ class ReadingRailSidebarPlugin extends Plugin {
         showTicks: false,
         showDot: false,
         showDash: false,
+        showBarMarks: allowBarMarks,
       };
     }
 
@@ -2529,6 +2548,7 @@ class ReadingRailSidebarPlugin extends Plugin {
         showTicks: allowTicks,
         showDot: false,
         showDash: false,
+        showBarMarks: false,
       };
     }
 
@@ -2540,6 +2560,7 @@ class ReadingRailSidebarPlugin extends Plugin {
         showTicks: false,
         showDot: true,
         showDash: false,
+        showBarMarks: allowBarMarks,
       };
     }
 
@@ -2549,7 +2570,8 @@ class ReadingRailSidebarPlugin extends Plugin {
       showLine: true,
       showTicks: allowTicks,
       showDot: true,
-      showDash: false,
+      showDash: true,
+      showBarMarks: allowBarMarks,
     };
   }
 
@@ -2776,6 +2798,8 @@ class ReadingRailSidebarPlugin extends Plugin {
     const effective = this.getEffectiveRailState();
     const hasLine = effective.showLine;
     const hasHeads = effective.showTicks;
+    const hasDash = effective.showDash;
+    const hasBarMarks = effective.showBarMarks;
     const hasPage = this.isBadgeEnabled();
 
     if (el.classList) {
@@ -2794,6 +2818,8 @@ class ReadingRailSidebarPlugin extends Plugin {
         "rrs-side-bottom",
         "rrs-has-line",
         "rrs-has-heads",
+        "rrs-has-dash",
+        "rrs-has-bar-marks",
         "rrs-has-page"
       );
       el.classList.add("rrs-mode-" + effective.mode);
@@ -2801,6 +2827,8 @@ class ReadingRailSidebarPlugin extends Plugin {
       el.classList.add("rrs-side-" + this.getRailSide());
       if (hasLine) el.classList.add("rrs-has-line");
       if (hasHeads) el.classList.add("rrs-has-heads");
+      if (hasDash) el.classList.add("rrs-has-dash");
+      if (hasBarMarks) el.classList.add("rrs-has-bar-marks");
       if (hasPage) el.classList.add("rrs-has-page");
     }
 
@@ -3174,7 +3202,7 @@ class ReadingRailSidebarPlugin extends Plugin {
 
     const isHorizontal = this.isHorizontalRail();
     const axisLen = (isHorizontal ? el.clientWidth : el.clientHeight) || 0;
-    if (!el.childElementCount || !this.ticksBaseEl || !this.ticksHeadEl) {
+    if (!el.childElementCount || !this.ticksBaseEl || !this.ticksHeadEl || !this.ticksBarMarksEl) {
       el.empty();
 
       this.ticksBaseEl = el.createDiv({ cls: "rrs-ticks__base" });
@@ -3185,6 +3213,7 @@ class ReadingRailSidebarPlugin extends Plugin {
       this.ticksSliderEl = el.createDiv({ cls: "rrs-ticks__slider" });
       this.ticksSliderTrackEl = this.ticksSliderEl.createDiv({ cls: "rrs-slider__track" });
       this.ticksSliderThumbEl = this.ticksSliderEl.createDiv({ cls: "rrs-slider__thumb" });
+      this.ticksBarMarksEl = el.createDiv({ cls: "rrs-ticks__bar-marks" });
       this.ticksNowEl = el.createDiv({ cls: "rrs-ticks__now" });
       this.ticksDotEl = el.createDiv({ cls: "rrs-ticks__dot" });
       this.ticksPageEl = el.createDiv({ cls: "rrs-ticks__page" });
@@ -3636,23 +3665,14 @@ class ReadingRailSidebarPlugin extends Plugin {
    */
   paintHeads() {
     const box = this.ticksHeadEl;
+    const barMarksBox = this.ticksBarMarksEl;
     if (!box) return;
     box.empty();
+    if (barMarksBox && typeof barMarksBox.empty === "function") barMarksBox.empty();
     this.ticksHeadings = [];
     this.ticksHeadingMeta = [];
 
-    // Heading lines belong to the rail in every mode that shows the bar or the
-    // ticks; only the slider-only rail keeps its clean track.
     const effective = this.getEffectiveRailState();
-    if (effective.showSlider && !effective.showLine && !effective.showTicks) {
-      if (this.ticksEl && this.ticksEl.classList) {
-        this.ticksEl.classList.toggle("rrs-no-heads", this.ticksHeadings.length === 0);
-      }
-      if (typeof this.paintFillers === "function") this.paintFillers();
-      return;
-    }
-    if (typeof this.paintFillers === "function") this.paintFillers();
-
     const scale = this.getTickScale();
     const isHorizontal = this.isHorizontalRail();
 
@@ -3693,7 +3713,9 @@ class ReadingRailSidebarPlugin extends Plugin {
         const spanRatios = spanPx > 0
           ? rawRatios.map((r) => Math.min(1, Math.max(0, (r * railAxis - (bands.startPx || 0)) / spanPx)))
           : rawRatios.slice();
-        const railGrid = this.computeRailGrid(spanRatios, spanPx);
+        const railGrid = effective.showTicks
+          ? this.computeRailGrid(spanRatios, spanPx)
+          : { heads: spanRatios.slice(), fillers: [], steps: 1 };
         this.railGrid = railGrid;
         for (let i = 0; i < meta.length; i++) {
           const h = meta[i];
@@ -3708,42 +3730,74 @@ class ReadingRailSidebarPlugin extends Plugin {
           const rank = levelPlan.rank && levelPlan.rank.has(level) ? levelPlan.rank.get(level) : null;
           const idx = rank !== null ? Math.min(3, rank) : Math.min(3, Math.max(0, level - 1));
           const lenPx = (RULER_HEAD_LENGTH[idx] * scale).toFixed(1).replace(/\.0$/, "") + "px";
-          const thickPx =
+          const headThickPx =
             scale === 1
               ? RULER_HEAD_THICKNESS[idx] + "px"
               : (RULER_HEAD_THICKNESS[idx] * scale).toFixed(2) + "px";
+          const markThickPx =
+            scale === 1
+              ? BAR_MARK_THICKNESS[idx] + "px"
+              : (BAR_MARK_THICKNESS[idx] * scale).toFixed(2) + "px";
 
           const snappedSpan =
-            Array.isArray(railGrid.heads) && railGrid.heads[i] !== undefined
+            effective.showTicks &&
+            Array.isArray(railGrid.heads) &&
+            railGrid.heads[i] !== undefined
               ? railGrid.heads[i]
               : null;
+          const pSpan =
+            snappedSpan !== null
+              ? snappedSpan
+              : spanRatios[i];
           const pSnapped =
-            snappedSpan !== null && spanPx > 0
+            snappedSpan !== null && spanPx > 0 && railAxis > 0
               ? Math.min(1, Math.max(0, ((bands.startPx || 0) + snappedSpan * spanPx) / railAxis))
               : p;
 
-          const tick = box.createDiv({ cls: "rrs-ticks__head" });
-          tick.dataset.level = String(rank !== null ? idx + 1 : level);
-          tick.dataset.tier = tier;
-          if (isHorizontal) {
-            tick.style.top = "";
-            tick.style.left = pSnapped * 100 + "%";
-            tick.style.width = thickPx;
-            tick.style.height = "";
-          } else {
-            tick.style.left = "";
-            tick.style.top = pSnapped * 100 + "%";
-            tick.style.width = "";
-            tick.style.height = thickPx;
+          // Horizontal heading tick (length encodes heading level) inside .rrs-ticks__heads
+          if (effective.showTicks) {
+            const tick = box.createDiv({ cls: "rrs-ticks__head" });
+            tick.dataset.level = String(rank !== null ? idx + 1 : level);
+            tick.dataset.tier = tier;
+            if (isHorizontal) {
+              tick.style.top = "";
+              tick.style.left = pSpan * 100 + "%";
+              tick.style.width = headThickPx;
+              tick.style.height = lenPx;
+            } else {
+              tick.style.left = "";
+              tick.style.top = pSpan * 100 + "%";
+              tick.style.width = lenPx;
+              tick.style.height = headThickPx;
+            }
           }
 
-          this.ticksHeadings.push(pSnapped);
+          // Darker heading notch inside the progress bar or slider track (independent toggle)
+          if (effective.showBarMarks && barMarksBox) {
+            const mark = barMarksBox.createDiv({ cls: "rrs-ticks__bar-mark" });
+            mark.dataset.level = String(rank !== null ? idx + 1 : level);
+            mark.dataset.tier = tier;
+            const markRatio = effective.showSlider ? p : pSnapped;
+            if (isHorizontal) {
+              mark.style.top = "";
+              mark.style.left = markRatio * 100 + "%";
+              mark.style.width = markThickPx;
+              mark.style.height = "";
+            } else {
+              mark.style.left = "";
+              mark.style.top = markRatio * 100 + "%";
+              mark.style.width = "";
+              mark.style.height = markThickPx;
+            }
+          }
+
+          this.ticksHeadings.push(effective.showSlider ? p : pSnapped);
           this.ticksHeadingMeta.push({
             line,
             level,
             tier,
             text: this.cleanHeadingText(h.heading),
-            p: pSnapped,
+            p: effective.showSlider ? p : pSnapped,
           });
         }
       }
@@ -3755,7 +3809,7 @@ class ReadingRailSidebarPlugin extends Plugin {
       this.ticksEl.classList.toggle("rrs-no-heads", this.ticksHeadings.length === 0);
     }
 
-    // Fill intervals between heading marks with constant 12x1 filler ticks
+    // Fill intervals between heading marks with constant 12x1 filler ticks (single pass)
     if (typeof this.paintFillers === "function") {
       this.paintFillers();
     }
@@ -3959,19 +4013,29 @@ class ReadingRailSidebarPlugin extends Plugin {
     return true;
   }
 
-  applyHeadFillClasses(p) {
-    if (!this.ticksHeadEl || !this.ticksHeadEl.children) return;
-    const heads = this.ticksHeadEl.children;
+  applyHeadFillClasses(p, sliderRange) {
     const cutoff = (Number.isFinite(p) ? p : 0) * 100 + 0.001;
-    for (let hi = 0; hi < heads.length; hi++) {
-      const headEl = heads[hi];
-      const raw = (headEl.style && (headEl.style.top || headEl.style.left)) || "";
-      const posPct = parseFloat(raw);
-      if (!Number.isFinite(posPct)) continue;
-      if (headEl.classList && typeof headEl.classList.toggle === "function") {
-        headEl.classList.toggle("rrs-head--in-fill", posPct <= cutoff);
+    const hasSliderRange =
+      sliderRange &&
+      Number.isFinite(sliderRange.startPct) &&
+      Number.isFinite(sliderRange.endPct);
+    const applyTo = (container) => {
+      if (!container || !container.children) return;
+      const kids = container.children;
+      for (let hi = 0; hi < kids.length; hi++) {
+        const markEl = kids[hi];
+        const raw = (markEl.style && (markEl.style.top || markEl.style.left)) || "";
+        const posPct = parseFloat(raw);
+        if (!Number.isFinite(posPct)) continue;
+        const inFill = hasSliderRange
+          ? posPct >= sliderRange.startPct - 0.05 && posPct <= sliderRange.endPct + 0.05
+          : posPct <= cutoff;
+        if (markEl.classList && typeof markEl.classList.toggle === "function") {
+          markEl.classList.toggle("rrs-head--in-fill", inFill);
+        }
       }
-    }
+    };
+    applyTo(this.ticksBarMarksEl);
   }
 
   updateTicks() {
@@ -4002,9 +4066,16 @@ class ReadingRailSidebarPlugin extends Plugin {
     const pct = p * 100 + "%";
     const scale = this.getTickScale();
 
+    let sliderRange = null;
     if (effective.showSlider && this.ticksSliderThumbEl && this.ticksEl) {
       const axisLen = (isHorizontal ? this.ticksEl.clientWidth : this.ticksEl.clientHeight) || 0;
       const sliderMetrics = this.computeSliderMetrics(axisLen, scroller);
+      if (axisLen > 0) {
+        sliderRange = {
+          startPct: (sliderMetrics.thumbOffset / axisLen) * 100,
+          endPct: ((sliderMetrics.thumbOffset + sliderMetrics.thumbLen) / axisLen) * 100,
+        };
+      }
       if (isHorizontal) {
         this.ticksSliderThumbEl.style.top = "";
         this.ticksSliderThumbEl.style.height = "";
@@ -4045,10 +4116,10 @@ class ReadingRailSidebarPlugin extends Plugin {
       }
     }
 
-    // Each heading line is a darker shade of whatever it sits on: the read
-    // (filled) part of the bar or the unread remainder.
+    // Each bar heading mark is a darker shade of whatever it sits on: the read
+    // (filled) part / slider thumb or the unread remainder / slider track.
     this.lastProgressRatio = p;
-    this.applyHeadFillClasses(p);
+    this.applyHeadFillClasses(p, sliderRange);
 
     if (this.ticksLineFillEl && this.ticksLineRemEl) {
       if (isHorizontal) {
@@ -4130,7 +4201,11 @@ class ReadingRailSidebarPlugin extends Plugin {
       if (max > 0 && this.settings && this.settings.ticksReadFade) {
         const last = ticks.length - 1;
         for (let i = 0; i < ticks.length; i++) {
-          const at = last > 0 ? i / last : 0;
+          const rawPos = (ticks[i].style && (ticks[i].style.top || ticks[i].style.left)) || "";
+          const parsedPos = parseFloat(rawPos);
+          const at = Number.isFinite(parsedPos)
+            ? parsedPos / 100
+            : last > 0 ? i / last : 0;
           ticks[i].classList.toggle("is-read", at < p - 0.005);
         }
       } else {
@@ -4686,6 +4761,7 @@ class ReadingRailSidebarPlugin extends Plugin {
     this.ticksSliderEl = null;
     this.ticksSliderTrackEl = null;
     this.ticksSliderThumbEl = null;
+    this.ticksBarMarksEl = null;
     this.sliderGrabOffset = null;
     this.ticksDotEl = null;
     this.ticksPageEl = null;
