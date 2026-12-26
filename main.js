@@ -528,9 +528,11 @@ const BASE_DOT_DIAMETER_PX = 10;
 //   Filler ticks:  constant 12px x 1px muted @ 0.55 (no density curve)
 //   Heading marks: 28 / 24 / 19 / 16px long, 2px thick, var(--text-normal) @ 0.9
 //   Position bar:  28px x 2px accent @ 0.58
-const FILLER_TICK_LENGTH_PX = 12;
+// Ruler metrics follow the original plugin: 8px ticks on a 16px pitch
+// (upstream paintTicks: count = round(height / 16), tick width 8px).
+const FILLER_TICK_LENGTH_PX = 8;
 const FILLER_TICK_THICKNESS_PX = 1;
-const FILLER_TARGET_PITCH_PX = 12;
+const FILLER_TARGET_PITCH_PX = 16;
 const POSITION_BAR_LENGTH_PX = 28;
 const POSITION_BAR_THICKNESS_PX = 2;
 
