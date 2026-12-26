@@ -41,6 +41,8 @@ const {
 /* Reading Rail Sidebar —— 界面字符串表。
    含面板内、弹窗内、Notice 与设置页的全部界面文字。 */
 
+"use strict";
+
 const COMMON = {
   zh: {
     "settings.language.name": "界面语言",
@@ -130,11 +132,16 @@ const OWN = {
     "settings.railMode.progress": "仅进度条",
     "settings.railMode.progress_ticks": "进度条 + 刻度（默认）",
     "settings.railMode.ticks": "仅刻度",
+    "settings.railSide.name": "轨道所在边",
+    "settings.railSide.desc": "选择轨道挂在屏幕的哪一边：右侧（默认）、左侧，或底部的横向轨道。",
+    "settings.railSide.right": "右侧（默认）",
+    "settings.railSide.left": "左侧",
+    "settings.railSide.bottom": "底部（横向）",
     "settings.railPosition.name": "轨道位置",
-    "settings.railPosition.desc": "从屏幕边缘到轨道首个像素的距离：贴齐 (0px)、轻触 (8px)、偏移 (17px，默认) 或底部。",
-    "settings.railPosition.flush": "贴齐 (0px)",
+    "settings.railPosition.desc": "从屏幕边缘到轨道首个像素的距离：贴齐 (0px，默认)、轻触 (8px)、偏移 (17px) 或底部。",
+    "settings.railPosition.flush": "贴齐 (0px，默认)",
     "settings.railPosition.touching": "轻触 (8px)",
-    "settings.railPosition.offset": "偏移 (17px，默认)",
+    "settings.railPosition.offset": "偏移 (17px)",
     "settings.railPosition.bottom": "底部 (bottom)",
     "settings.railLength.name": "长度 (%)",
     "settings.railLength.desc": "仅控制轨道占用百分比（进度条/刻度模式），不影响刻度大小。底部模式保留左右各 12px 边距；滑块模式铺满可用区域。",
@@ -150,8 +157,12 @@ const OWN = {
     "settings.pageFormat.of": "9 of 86",
     "settings.pageFormat.slash": "9 / 86",
     "settings.pageFormat.current": "9",
+    "settings.swipePageTurn.name": "横向滑动翻页",
+    "settings.swipePageTurn.desc": "在正文区域水平滑动 60px 以上按整页翻页（避开左侧 30px 返回区、轨道、代码/表格与选中文本，默认关闭）。",
     "settings.headingTicks.name": "显示标题刻度",
     "settings.headingTicks.desc": "从 metadataCache 读取标题并按层级绘制更长、更粗的刻度。",
+    "settings.currentHeading.name": "突出显示当前章节刻度",
+    "settings.currentHeading.desc": "将当前正在阅读的章节的标题刻度用强调色绘制。",
     "settings.longPress.name": "长按拖动显示章节标题",
     "settings.longPress.desc": "长按并拖动轨道时在气泡中显示对应章节标题。",
     "settings.hapticStrength.name": "震动反馈与强度",
@@ -237,11 +248,16 @@ const OWN = {
     "settings.railMode.progress": "Progress only",
     "settings.railMode.progress_ticks": "Progress + ticks (default)",
     "settings.railMode.ticks": "Ticks only",
+    "settings.railSide.name": "Rail side",
+    "settings.railSide.desc": "Which edge the rail hangs off: right (default), left, or a horizontal rail along the bottom.",
+    "settings.railSide.right": "Right (default)",
+    "settings.railSide.left": "Left",
+    "settings.railSide.bottom": "Bottom (horizontal)",
     "settings.railPosition.name": "Rail position",
-    "settings.railPosition.desc": "Measured from screen edge to the rail's first painted pixel: flush (0px), touching (8px), offset (17px, default), or bottom.",
-    "settings.railPosition.flush": "Flush (0px)",
+    "settings.railPosition.desc": "Measured from screen edge to the rail's first painted pixel: flush (0px, default), touching (8px), offset (17px), or bottom.",
+    "settings.railPosition.flush": "Flush (0px, default)",
     "settings.railPosition.touching": "Touching (8px)",
-    "settings.railPosition.offset": "Offset (17px, default)",
+    "settings.railPosition.offset": "Offset (17px)",
     "settings.railPosition.bottom": "Bottom (above buttons)",
     "settings.railLength.name": "Length (%)",
     "settings.railLength.desc": "Controls rail span percentage without changing tick size. Bottom keeps 12px side margins; slider fills the full available height.",
@@ -257,8 +273,12 @@ const OWN = {
     "settings.pageFormat.of": "9 of 86",
     "settings.pageFormat.slash": "9 / 86",
     "settings.pageFormat.current": "9",
+    "settings.swipePageTurn.name": "Horizontal swipe page turning",
+    "settings.swipePageTurn.desc": "Swipe horizontally over the note (≥60px, |dx|≥1.5×|dy|) to turn one page. Skips left 30px edge, rail, horizontal scrollers, selections, inputs, and modals. Off by default.",
     "settings.headingTicks.name": "Show heading ticks",
     "settings.headingTicks.desc": "Render heading ticks from metadataCache sized and weighted by heading level.",
+    "settings.currentHeading.name": "Highlight current section",
+    "settings.currentHeading.desc": "Draw the heading mark of the section you are reading in the accent colour.",
     "settings.longPress.name": "Long-press heading bubble",
     "settings.longPress.desc": "Hold and drag along the rail to preview the section heading.",
     "settings.hapticStrength.name": "Haptic feedback & strength",
@@ -276,7 +296,23 @@ const OWN = {
     "settings.colorRemaining.desc": "Sets the unfilled bar segment, inactive heading ticks, ruler ticks, and slider track. Defaults to theme colour.",
   },
 };
+
 const LOCALES = buildLocales();
+
+/** 把公共表与本插件表合并；插件缺某语言时回落到英语。 */
+function buildLocales() {
+  const out = {};
+  const langs = new Set([...Object.keys(COMMON), ...Object.keys(OWN)]);
+  for (const lang of langs) {
+    out[lang] = Object.assign(
+      {},
+      COMMON[lang] || COMMON.en,
+      OWN[lang] || OWN.en
+    );
+  }
+  return out;
+}
+
 /** 把公共表与本插件表合并；插件缺某语言时回落到英语。 */
 function buildLocales() {
   const out = {};
@@ -391,6 +427,7 @@ const RESUME_MIN_DELTA = 0.05;
 const EXTENSION_DEFAULTS = {
   railMode: "progress_ticks", // Combined mode + content: slider / progress / progress_ticks / ticks
   railPosition: "offset", // Default offset (17px), same as the original box model
+  railSide: "right", // right / left / bottom: which edge the rail hangs off
   sizeScalePct: 100, // Single unified size scale (line, dot, slider, all ticks)
   railLengthPct: 46, // Span percentage for non-slider modes
   badgeContent: "percent", // page / percent / disabled
@@ -501,8 +538,10 @@ const THEME_ACCENT_VAR = "var(--interactive-accent)";
 const THEME_ACCENT_HOVER_VAR = "var(--interactive-accent-hover)";
 const MUTED_GRAY_VAR = "var(--rrs-muted)";
 
-const RULER_HEAD_THICKNESS = [2, 2, 2, 2];
-const RULER_HEAD_LENGTH = [28, 22, 17, 14];
+// A heading line is a slice of the bar itself: the bar's own width, and the
+// level is carried by how thick the slice is along the rail.
+const RULER_HEAD_THICKNESS = [4, 3, 2, 1.5];
+const RULER_HEAD_LENGTH = [0, 0, 0, 0];
 
 const VALID_MODES = new Set(["slider", "progress", "progress_ticks", "ticks"]);
 const VALID_POSITIONS = new Set(["flush", "touching", "offset", "bottom"]);
@@ -1573,6 +1612,22 @@ class ReadingRailSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
+      .setName(t("settings.railSide.name"))
+      .setDesc(t("settings.railSide.desc"))
+      .addDropdown((drop) =>
+        drop
+          .addOption("right", t("settings.railSide.right"))
+          .addOption("left", t("settings.railSide.left"))
+          .addOption("bottom", t("settings.railSide.bottom"))
+          .setValue(plugin.getRailSide())
+          .onChange(async (value) => {
+            plugin.switchRailSide(value);
+            await apply();
+            this.display();
+          })
+      );
+
+    new Setting(containerEl)
       .setName(t("settings.railPosition.name"))
       .setDesc(t("settings.railPosition.desc"))
       .addDropdown((drop) =>
@@ -1581,7 +1636,11 @@ class ReadingRailSettingTab extends PluginSettingTab {
           .addOption("touching", t("settings.railPosition.touching"))
           .addOption("offset", t("settings.railPosition.offset"))
           .addOption("bottom", t("settings.railPosition.bottom"))
-          .setValue(plugin.getRailPosition())
+          .setValue(
+            VALID_POSITIONS.has(plugin.settings.railPosition)
+              ? plugin.settings.railPosition
+              : EXTENSION_DEFAULTS.railPosition
+          )
           .onChange(async (value) => {
             plugin.switchRailPosition(value);
             await apply();
@@ -2277,11 +2336,20 @@ class ReadingRailSidebarPlugin extends Plugin {
   }
 
   isHorizontalRail() {
-    const pos = this.settings && this.settings.railPosition;
-    return pos === "bottom";
+    // must follow the effective position: with Rail side = bottom the rail is
+    // horizontal even though railPosition still holds a distance (offset etc.)
+    return this.getRailPosition() === "bottom";
+  }
+
+  getRailSide() {
+    const side = this.settings && this.settings.railSide;
+    if (side === "left" || side === "bottom" || side === "right") return side;
+    // builds that stored the horizontal rail inside railPosition
+    return this.settings && this.settings.railPosition === "bottom" ? "bottom" : "right";
   }
 
   getRailPosition() {
+    if (this.getRailSide() === "bottom") return "bottom";
     const p = this.settings && this.settings.railPosition;
     return VALID_POSITIONS.has(p) ? p : EXTENSION_DEFAULTS.railPosition;
   }
@@ -2356,7 +2424,28 @@ class ReadingRailSidebarPlugin extends Plugin {
     this.switchModeOrPosition(nextMode, this.getRailPosition());
   }
 
+  switchRailSide(nextSide) {
+    const side = nextSide === "left" || nextSide === "bottom" ? nextSide : "right";
+    this.saveCurrentModeSettings();
+    this.settings.railSide = side;
+    const defaults = side === "bottom" ? BOTTOM_MODE_DEFAULTS : VERTICAL_MODE_DEFAULTS;
+    this.settings.railPosition = side === "bottom" ? "touching" : "offset";
+    for (const key of MODE_SETTING_KEYS) {
+      this.settings[key] = defaults[key];
+    }
+    return side;
+  }
+
   switchRailPosition(nextPos) {
+    if (nextPos === "bottom") {
+      this.saveCurrentModeSettings();
+      this.settings.railSide = "bottom";
+      this.settings.railPosition = "bottom";
+      for (const key of MODE_SETTING_KEYS) {
+        this.settings[key] = BOTTOM_MODE_DEFAULTS[key];
+      }
+      return;
+    }
     this.switchModeOrPosition(this.getRailMode(), nextPos);
   }
 
@@ -2672,6 +2761,13 @@ class ReadingRailSidebarPlugin extends Plugin {
   applyRailModifiersAndVars() {
     const el = this.ticksEl;
     if (!el) return;
+    // A change of orientation (vertical <-> horizontal) must rebuild the heading
+    // lines: they carry inline top/left from the previous axis, so a repaint of the
+    // ticks alone would leave them stacked on the wrong axis.
+    const orientation = this.isHorizontalRail() ? "horizontal" : "vertical";
+    const orientationChanged = this.lastRailOrientation !== orientation;
+    this.lastRailOrientation = orientation;
+    if (orientationChanged) this.needsHeadRepaint = true;
     const s = this.settings || {};
     const pos = this.getRailPosition();
     const scale = this.getTickScale();
@@ -2691,12 +2787,16 @@ class ReadingRailSidebarPlugin extends Plugin {
         "rrs-pos-touching",
         "rrs-pos-offset",
         "rrs-pos-bottom",
+        "rrs-side-right",
+        "rrs-side-left",
+        "rrs-side-bottom",
         "rrs-has-line",
         "rrs-has-heads",
         "rrs-has-page"
       );
       el.classList.add("rrs-mode-" + effective.mode);
       el.classList.add("rrs-pos-" + pos);
+      el.classList.add("rrs-side-" + this.getRailSide());
       if (hasLine) el.classList.add("rrs-has-line");
       if (hasHeads) el.classList.add("rrs-has-heads");
       if (hasPage) el.classList.add("rrs-has-page");
@@ -2810,6 +2910,10 @@ class ReadingRailSidebarPlugin extends Plugin {
       return;
     }
     this.applyRailModifiersAndVars();
+    if (this.needsHeadRepaint && typeof this.paintHeads === "function") {
+      this.needsHeadRepaint = false;
+      this.paintHeads();
+    }
     this.paintTicks();
     this.updateTicks();
   }
@@ -2822,11 +2926,19 @@ class ReadingRailSidebarPlugin extends Plugin {
         this.resizeFrame = null;
         if (!this.ticksEl) return;
         this.applyRailModifiersAndVars();
+        if (this.needsHeadRepaint && typeof this.paintHeads === "function") {
+          this.needsHeadRepaint = false;
+          this.paintHeads();
+        }
         this.paintTicks();
         this.updateTicks();
       });
     } else {
       this.applyRailModifiersAndVars();
+      if (this.needsHeadRepaint && typeof this.paintHeads === "function") {
+        this.needsHeadRepaint = false;
+        this.paintHeads();
+      }
       this.paintTicks();
       this.updateTicks();
     }
@@ -3527,14 +3639,17 @@ class ReadingRailSidebarPlugin extends Plugin {
     this.ticksHeadings = [];
     this.ticksHeadingMeta = [];
 
+    // Heading lines belong to the rail in every mode that shows the bar or the
+    // ticks; only the slider-only rail keeps its clean track.
     const effective = this.getEffectiveRailState();
-    if (!effective.showTicks) {
+    if (effective.showSlider && !effective.showLine && !effective.showTicks) {
       if (this.ticksEl && this.ticksEl.classList) {
         this.ticksEl.classList.toggle("rrs-no-heads", this.ticksHeadings.length === 0);
       }
       if (typeof this.paintFillers === "function") this.paintFillers();
       return;
     }
+    if (typeof this.paintFillers === "function") this.paintFillers();
 
     const scale = this.getTickScale();
     const isHorizontal = this.isHorizontalRail();
@@ -3612,11 +3727,11 @@ class ReadingRailSidebarPlugin extends Plugin {
             tick.style.top = "";
             tick.style.left = pSnapped * 100 + "%";
             tick.style.width = thickPx;
-            tick.style.height = lenPx;
+            tick.style.height = "";
           } else {
             tick.style.left = "";
             tick.style.top = pSnapped * 100 + "%";
-            tick.style.width = lenPx;
+            tick.style.width = "";
             tick.style.height = thickPx;
           }
 
@@ -3641,6 +3756,12 @@ class ReadingRailSidebarPlugin extends Plugin {
     // Fill intervals between heading marks with constant 12x1 filler ticks
     if (typeof this.paintFillers === "function") {
       this.paintFillers();
+    }
+
+    // Colour is decided at paint time too, so a heading inside the read part is
+    // already the dark shade before any scroll happens.
+    if (typeof this.applyHeadFillClasses === "function") {
+      this.applyHeadFillClasses(this.lastProgressRatio);
     }
 
     // Recompute content height / progress / reserve / clearance after headings paint
@@ -3836,6 +3957,21 @@ class ReadingRailSidebarPlugin extends Plugin {
     return true;
   }
 
+  applyHeadFillClasses(p) {
+    if (!this.ticksHeadEl || !this.ticksHeadEl.children) return;
+    const heads = this.ticksHeadEl.children;
+    const cutoff = (Number.isFinite(p) ? p : 0) * 100 + 0.001;
+    for (let hi = 0; hi < heads.length; hi++) {
+      const headEl = heads[hi];
+      const raw = (headEl.style && (headEl.style.top || headEl.style.left)) || "";
+      const posPct = parseFloat(raw);
+      if (!Number.isFinite(posPct)) continue;
+      if (headEl.classList && typeof headEl.classList.toggle === "function") {
+        headEl.classList.toggle("rrs-head--in-fill", posPct <= cutoff);
+      }
+    }
+  }
+
   updateTicks() {
     const scroller = this.ticksScroller;
     const now = this.ticksNowEl;
@@ -3906,6 +4042,11 @@ class ReadingRailSidebarPlugin extends Plugin {
         now.style.transform = "translate3d(0, " + offsetPx + ", 0) translateY(-50%)";
       }
     }
+
+    // Each heading line is a darker shade of whatever it sits on: the read
+    // (filled) part of the bar or the unread remainder.
+    this.lastProgressRatio = p;
+    this.applyHeadFillClasses(p);
 
     if (this.ticksLineFillEl && this.ticksLineRemEl) {
       if (isHorizontal) {
